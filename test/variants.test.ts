@@ -264,7 +264,7 @@ describe('variantOf provenance in result records (production benchmark.ts path)'
       } catch (e) {
         // Without kicad-cli, benchmark.ts exits 1 for `unscoreable` after writing the record.
         const err = e as { status?: number };
-        if (hasKicad || err.status !== 1) throw e;
+        if (kicadCliAvailable() || err.status !== 1) throw e;
       }
     }
 
