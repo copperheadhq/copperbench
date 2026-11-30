@@ -308,7 +308,28 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
   }
 
   for (const { rel, of } of variantRefs) {
-    if (!ids.has(of)) fail(ctx, rel, `variantOf names a task that does not exist: "${of}"`);
+    if (!ids.has(of)) {
+      fail(ctx, rel, `variantOf names a task that does not exist: "${of}"`);
+    }
+  }
+
+  // Reject self-referential or cyclic variantOf provenance chains.
+  const variantParent = new Map<string, string>();
+  for (const { rel, of } of variantRefs) {
+    const id = rel.replace(/^tasks\//, '');
+    variantParent.set(id, of);
+  }
+  for (const [id] of variantParent) {
+    const seen = new Set<string>([id]);
+    let cur: string | undefined = variantParent.get(id);
+    while (cur !== undefined) {
+      if (seen.has(cur)) {
+        fail(ctx, `tasks/${id}`, `variantOf forms a cycle involving "${cur}"`);
+        break;
+      }
+      seen.add(cur);
+      cur = variantParent.get(cur);
+    }
   }
 }
 

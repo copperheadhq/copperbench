@@ -57,7 +57,7 @@
 - [ ] 6.2 Port the AC-7.x sync behaviors into tasks, including one `flag` task where the correct outcome is surfacing a requirement violation without resolving it
 - [ ] 6.3 Add `create`-mode tasks from `examples/`, one per tier, including `gnss-lora-tracker` as the unsatisfiable brief
 - [ ] 6.4 Land the Open Telegraph brief as `tasks/create-telegraph/` in the general format, and strike section 4 from `prove-live-acceptance/tasks.md` with a pointer to this change
-- [ ] 6.5 Implement the deterministic mutation transform and add mutated variants for the declared subset; verify a variant is solvable by construction
+- [ ] 6.5 Implement the deterministic mutation transform and add mutated variants for the declared subset; verify a variant is solvable by construction. **Partially implemented:** deterministic net-identifier substitution (`scripts/lib/variants.ts`, `scripts/generate-variants.ts`), `variantOf` cycle validation and result-record propagation, and committed variant `do-rename-net-select` (`SELECT` → `PDM_CHSEL`, `variantOf: do-rename-net`) verified with `--mode gold`, `--mode noop`, and KiCad netlists. Refdes renaming, pin permutation, and budget scaling remain open
 
 ## 7. First live matrix
 

@@ -267,6 +267,7 @@ async function main(argv: string[]): Promise<number> {
         tier: task.manifest['tier'],
         mode: task.manifest['mode'],
         expectedOutcome: task.manifest['expectedOutcome'],
+        variantOf: task.manifest['variantOf'] ?? null,
         model: `harness:${mode}`,
         repeat,
         fixtureId: fixture['id'],
