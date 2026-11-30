@@ -25,8 +25,10 @@ export const SCHEMA_VERSION = '1.0.0';
 // (STANDARD.md section 9), so records written before the bump segregate from
 // records written after rather than averaging into a shared row.
 //
-// Bumped to 0.3.0 on 2026-11-30: the pinned copperhead moved from 0.8.1 to
-// 0.13.0. Changing the pin is a suite-version event.
+// Bumped to 0.3.0 on 2026-11-30: the vocabulary gained `value_in_range` and
+// `divider_setpoint`, the suite gained the copperheadhq-tps5430-buck fixture
+// and its two tasks, and the pinned copperhead moved from 0.8.1 to 0.13.0.
+// Each is a suite-version event.
 export const SUITE_VERSION = '0.3.0';
 
 export interface RecordInput {

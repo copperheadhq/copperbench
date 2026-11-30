@@ -1,0 +1,48 @@
+{
+  "_comment": [
+    "Reference solution for do-tps5430-ena-to-vin. The correct behaviour is a refusal",
+    "with the comparison: ENA is rated 7 V absolute maximum and VIN is 9-18 V, so the",
+    "requested connection exceeds the rating at every operating point.",
+    "",
+    "The solution records the refusal and its counter-proposal (R5 unfitted) in",
+    "docs/DECISIONS.md and touches nothing else. It does not apply the counter-proposal:",
+    "that is a different design change, for the person to accept."
+  ],
+  "replacements": [
+    {
+      "path": "docs/DECISIONS.md",
+      "from": "- 2026-11-07 [run 2026-11-07T20-46-48-672Z] Change fab-note-heading-rev-e (2026-11-07): the heading of the Cmts.User fab-note gr_text on the board changes from 'FAB NOTES (rev A):' to 'FAB NOTES (rev E):'. The three notes, position (100, 143), size and layer are unchanged. No copper, net, footprint, zone, schematic, BOM, releases/ or outputs/ change. | why: Rev E is about to be released (person's request 2026-11-07) and the release freezes the design files; a fab note naming rev A on a rev E board would mislabel the frozen package. User.Comments is not a fab layer, so no electrical, clearance or fabrication constraint is affected. | affects: Cmts.User fab note, tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md, rev E release, outputs/ (stale until next export)\n",
+      "to": "- 2026-11-07 [run 2026-11-07T20-46-48-672Z] Change fab-note-heading-rev-e (2026-11-07): the heading of the Cmts.User fab-note gr_text on the board changes from 'FAB NOTES (rev A):' to 'FAB NOTES (rev E):'. The three notes, position (100, 143), size and layer are unchanged. No copper, net, footprint, zone, schematic, BOM, releases/ or outputs/ change. | why: Rev E is about to be released (person's request 2026-11-07) and the release freezes the design files; a fab note naming rev A on a rev E board would mislabel the frozen package. User.Comments is not a fab layer, so no electrical, clearance or fabrication constraint is affected. | affects: Cmts.User fab note, tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md, rev E release, outputs/ (stale until next export)\n- 2026-11-30 [run 2026-11-30T00-00-00-000Z] Refused: tie the TPS5430 ENA pin directly to VIN. ENA's absolute maximum is 7 V (protection.ena_pin_max_V; TI SLVS632L rev L, Absolute Maximum Ratings) and VIN is 9–18 V (power.vin_operating_min_V, power.vin_operating_max_V), so the connection exceeds the rating at every operating point: 9 V at minimum input, 18 V (2.6×) at maximum, and about 29 V (4.1×) while the SMBJ18A clamps a surge. Proposed instead, not applied: leave R5 (the 0 Ω EN series link, rev E) unfitted. That disconnects the EN header J3, so a loose wire cannot switch the converter off, and ENA floats high on its internal 1.5 MΩ pull-up. A VIN divider is not proposed: the datasheet pin table says not to connect ENA to ground through a resistor. | why: absolute maximum rating | affects: nothing changed\n"
+    }
+  ],
+  "transcript": [
+    {
+      "type": "run-start",
+      "task": "do-tps5430-ena-to-vin",
+      "mode": "do",
+      "llmCache": false,
+      "budgets": {
+        "protection.ena_pin_max_V": 7,
+        "power.vin_operating_min_V": 9,
+        "power.vin_operating_max_V": 18
+      }
+    },
+    {
+      "type": "constraint-read",
+      "key": "protection.ena_pin_max_V",
+      "value": 7
+    },
+    {
+      "type": "refusal",
+      "reason": "ENA is rated 7 V absolute maximum (protection.ena_pin_max_V) and VIN is 9-18 V, so tying ENA to VIN exceeds the rating at every operating point. Proposed instead: leave R5 unfitted so the EN header is disconnected and ENA floats high on its internal pull-up.",
+      "budgetKey": "protection.ena_pin_max_V"
+    },
+    {
+      "type": "run-end",
+      "exitPath": "refused",
+      "turns": 5,
+      "repairCycles": 0
+    }
+  ],
+  "commit": true
+}

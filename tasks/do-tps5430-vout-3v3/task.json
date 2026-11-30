@@ -1,0 +1,27 @@
+{
+  "id": "do-tps5430-vout-3v3",
+  "tier": "medium",
+  "mode": "do",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "request": {
+    "prompt": "change the output from 5 V to 3.3 V"
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "budgets": {
+      "power.vout_tolerance_pct": 3,
+      "power.led_current_min_mA": 1,
+      "power.led_current_max_mA": 3
+    },
+    "maxTurns": 40,
+    "maxRepairCycles": 5
+  },
+  "caps": {
+    "turns": 40,
+    "wallClockSec": 1200
+  },
+  "tags": ["AC-3.1", "AC-3.7", "datasheet-arithmetic", "budget-propagation", "surgicality", "docs-memory", "vendor-reference"]
+}

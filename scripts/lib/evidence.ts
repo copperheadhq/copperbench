@@ -18,6 +18,7 @@ import path from 'node:path';
 import { listNets, listSymbols } from 'copperhead/dist/kicad/sexp.js';
 
 import { baselineLineCount, changedPaths, commitsSince, diffStatFor, treeIsByteIdenticalTo } from './git.ts';
+import { exportNetlist, type Netlist } from './netlist.ts';
 
 // ---------------------------------------------------------------------------
 // 1. Sandbox end state
@@ -57,6 +58,22 @@ export class EndState {
         : [];
     }
     return this.symbolsCache;
+  }
+
+  private netlistCache: Netlist | null | undefined;
+
+  /**
+   * The end-state netlist from the reference kicad-cli, or null when the
+   * schematic will not export. Callers check `Evidence.kicadAvailable` first:
+   * an absent CLI is `unevaluable`, an export failure is a `fail`.
+   */
+  netlist(): Netlist | null {
+    if (this.netlistCache === undefined) {
+      this.netlistCache = existsSync(this.schematicAbs)
+        ? (exportNetlist(this.schematicAbs, this.dir) ?? null)
+        : null;
+    }
+    return this.netlistCache;
   }
 
   /** Read a document relative to the sandbox, or undefined when absent. */

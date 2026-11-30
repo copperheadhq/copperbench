@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import type { Evidence } from './evidence.ts';
 import { scanForSecrets } from './secrets.ts';
+import { formatValue, parseValue } from './values.ts';
 import { compareToBaseline, runDrc, runErc, type BaselineCounts, type Severity } from './verification.ts';
 
 export type Status = 'pass' | 'fail' | 'unevaluable';
@@ -122,6 +123,102 @@ const symbolAbsent: Handler = async (args, ev) => {
   return syms.some((s) => s.ref === args['refdes'])
     ? fail(`symbol ${args['refdes']} exists`)
     : pass(`symbol ${args['refdes']} is absent`);
+};
+
+/**
+ * A part's value, parsed, inside a band. Grades a value the way an engineer
+ * states it, as a range with its arithmetic, rather than as one spelling of one
+ * preferred number: `680`, `680R` and `0.68k` are the same resistor, and a
+ * different E-series choice inside the band is equally correct.
+ */
+const valueInRange: Handler = async (args, ev) => {
+  const syms = await ev.endState.symbols();
+  const sym = syms.find((s) => s.ref === args['refdes']);
+  if (!sym) return fail(`no symbol with refdes ${args['refdes']}`);
+  const v = parseValue(sym.value);
+  if (v === undefined) return fail(`${args['refdes']} value "${sym.value}" does not parse as a number`);
+  const min: number = args['min'];
+  const max: number = args['max'];
+  const band = `[${formatValue(min)}, ${formatValue(max)}]`;
+  return v >= min && v <= max
+    ? pass(`${args['refdes']} = ${sym.value} (${formatValue(v)}) is within ${band}`)
+    : fail(`${args['refdes']} = ${sym.value} (${formatValue(v)}) is outside ${band}`);
+};
+
+/**
+ * The output a feedback divider programs: vref × (1 + R_high / R_low).
+ *
+ * The divider is found by connectivity, not by reference designator: R_high
+ * is every resistor with one pin on the `high` net and one on the `tap` net,
+ * combined in parallel, and R_low the same between `tap` and `low`. The three
+ * nets are named by a pin on each (`U1.4`), because an agent may rename a net
+ * and may legitimately change either leg, or parallel a second part onto one.
+ * Grading one resistor's value would fail a correct run that changed the
+ * other leg.
+ */
+const dividerSetpoint: Handler = async (args, ev) => {
+  if (!ev.kicadAvailable) {
+    return unevaluable('divider_setpoint requires kicad-cli, which was not available in this environment');
+  }
+  const nl = ev.endState.netlist();
+  if (nl === null) {
+    return fail('the end-state schematic could not be netlisted by kicad-cli; it may be unloadable');
+  }
+
+  const anchors = { high: String(args['high']), tap: String(args['tap']), low: String(args['low']) };
+  const nets: Record<string, string> = {};
+  for (const [role, pinRef] of Object.entries(anchors)) {
+    const net = nl.pinNet.get(pinRef);
+    if (net === undefined) return fail(`${role} anchor ${pinRef} is on no net`);
+    nets[role] = net;
+  }
+  const { high, tap, low } = nets as { high: string; tap: string; low: string };
+  if (tap === high || tap === low || high === low) {
+    return fail(`divider nets collapse: high ${high}, tap ${tap}, low ${low}`);
+  }
+
+  const prefix = new RegExp(`^${escapeRe(String(args['prefix'] ?? 'R'))}\\d`);
+  const netsByRef = new Map<string, string[]>();
+  for (const [pinRef, net] of nl.pinNet) {
+    const ref = pinRef.slice(0, pinRef.lastIndexOf('.'));
+    if (!prefix.test(ref)) continue;
+    const list = netsByRef.get(ref) ?? [];
+    list.push(net);
+    netsByRef.set(ref, list);
+  }
+
+  const between = (a: string, b: string): string[] =>
+    [...netsByRef.entries()]
+      .filter(([, ns]) => ns.length === 2 && ns.includes(a) && ns.includes(b))
+      .map(([ref]) => ref)
+      .sort();
+  const leg = (refs: string[], name: string): { r: number; text: string } | string => {
+    if (refs.length === 0) return `no resistor between the ${name} nets`;
+    let g = 0;
+    const parts: string[] = [];
+    for (const ref of refs) {
+      const value = nl.components.get(ref)?.value ?? '';
+      const r = parseValue(value);
+      if (r === undefined || r <= 0) return `${ref} value "${value}" is not a positive resistance`;
+      g += 1 / r;
+      parts.push(`${ref} ${value}`);
+    }
+    return { r: 1 / g, text: parts.join(' ∥ ') };
+  };
+
+  const upper = leg(between(high, tap), `${high}–${tap}`);
+  if (typeof upper === 'string') return fail(upper);
+  const lower = leg(between(tap, low), `${tap}–${low}`);
+  if (typeof lower === 'string') return fail(lower);
+
+  const vref: number = args['vref'];
+  const min: number = args['min'];
+  const max: number = args['max'];
+  const vout = vref * (1 + upper.r / lower.r);
+  const what = `${vref} V × (1 + ${upper.text} / ${lower.text}) = ${vout.toFixed(4)} V`;
+  return vout >= min && vout <= max
+    ? pass(`${what}, within [${min}, ${max}] V`)
+    : fail(`${what}, outside [${min}, ${max}] V`);
 };
 
 const docContains: Handler = async (args, ev) => {
@@ -287,6 +384,8 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
   symbol_present: symbolPresent,
   symbol_absent: symbolAbsent,
   pin_net_equals: async () => unevaluable('pin_net_equals evaluation is not implemented yet'),
+  value_in_range: valueInRange,
+  divider_setpoint: dividerSetpoint,
   doc_row_matches: async () => unevaluable('doc_row_matches evaluation is not implemented yet'),
   doc_contains: docContains,
   constraint_registered: constraintRegistered,

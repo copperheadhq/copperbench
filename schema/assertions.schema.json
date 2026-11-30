@@ -119,6 +119,44 @@
           "required": ["type", "args"]
         },
         {
+          "title": "end-state: a part's parsed value inside a band",
+          "properties": {
+            "type": { "const": "value_in_range" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["refdes", "min", "max"],
+              "properties": {
+                "refdes": { "type": "string" },
+                "min": { "type": "number", "description": "Inclusive lower bound, in base units (ohms, farads, henries)." },
+                "max": { "type": "number", "description": "Inclusive upper bound, in base units." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: the output a feedback divider programs, found by connectivity",
+          "properties": {
+            "type": { "const": "divider_setpoint" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["high", "tap", "low", "vref", "min", "max"],
+              "properties": {
+                "high": { "type": "string", "pattern": "^[^.]+\\.[^.]+$", "description": "A pin on the regulated output net, as REF.PIN." },
+                "tap": { "type": "string", "pattern": "^[^.]+\\.[^.]+$", "description": "A pin on the feedback node, as REF.PIN, normally the regulator's feedback pin." },
+                "low": { "type": "string", "pattern": "^[^.]+\\.[^.]+$", "description": "A pin on the divider's return net, as REF.PIN." },
+                "vref": { "type": "number", "exclusiveMinimum": 0, "description": "The regulator's feedback reference, in volts, with its datasheet citation in the assertion note." },
+                "min": { "type": "number", "description": "Inclusive lower bound on vref × (1 + R_high / R_low), in volts." },
+                "max": { "type": "number", "description": "Inclusive upper bound, in volts." },
+                "prefix": { "type": "string", "default": "R", "description": "Reference-designator prefix that marks a resistor." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
           "title": "end-state: document table row",
           "properties": {
             "type": { "const": "doc_row_matches" },
