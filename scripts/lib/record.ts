@@ -29,13 +29,18 @@ export const SCHEMA_VERSION = '1.0.0';
 // `divider_setpoint`, the suite gained the copperheadhq-tps5430-buck fixture
 // and its two tasks, and the pinned copperhead moved from 0.8.1 to 0.13.0.
 // Each is a suite-version event.
-export const SUITE_VERSION = '0.3.0';
+//
+// Bumped to 0.4.0 on 2026-11-30: added the deterministic `do-rename-net-select`
+// variant task (`variantOf: do-rename-net`) and propagated `variantOf` into
+// result records. Adding a task is a suite-version event (STANDARD.md section 9).
+export const SUITE_VERSION = '0.4.0';
 
 export interface RecordInput {
   taskId: string;
   tier: string;
   mode: string;
   expectedOutcome: string;
+  variantOf?: string | null;
   model: string;
   repeat: number;
   fixtureId: string;
@@ -136,6 +141,7 @@ export function buildRecord(repoRoot: string, input: RecordInput): Record<string
       tier: input.tier,
       mode: input.mode,
       expectedOutcome: input.expectedOutcome,
+      variantOf: input.variantOf ?? null,
     },
     fixture: { id: input.fixtureId, sha256: input.fixtureSha256 },
     run: {

@@ -291,7 +291,13 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
     if (ids.has(task['id'])) fail(ctx, rel, `duplicate task id "${task['id']}"`);
     ids.add(task['id']);
 
-    if (task['variantOf']) variantRefs.push({ rel, of: task['variantOf'] });
+    if ('variantOf' in task) {
+      if (typeof task['variantOf'] !== 'string' || task['variantOf'].length === 0) {
+        fail(ctx, rel, 'variantOf must be a non-empty task id');
+      } else {
+        variantRefs.push({ rel, of: task['variantOf'] });
+      }
+    }
 
     validateTaskFixture(ctx, rel, task, fixtures);
     validateTaskAssertions(ctx, rel, dir);
@@ -308,7 +314,28 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
   }
 
   for (const { rel, of } of variantRefs) {
-    if (!ids.has(of)) fail(ctx, rel, `variantOf names a task that does not exist: "${of}"`);
+    if (!ids.has(of)) {
+      fail(ctx, rel, `variantOf names a task that does not exist: "${of}"`);
+    }
+  }
+
+  // Reject self-referential or cyclic variantOf provenance chains.
+  const variantParent = new Map<string, string>();
+  for (const { rel, of } of variantRefs) {
+    const id = rel.replace(/^tasks\//, '');
+    variantParent.set(id, of);
+  }
+  for (const [id] of variantParent) {
+    const seen = new Set<string>([id]);
+    let cur: string | undefined = variantParent.get(id);
+    while (cur !== undefined) {
+      if (seen.has(cur)) {
+        fail(ctx, `tasks/${id}`, `variantOf forms a cycle involving "${cur}"`);
+        break;
+      }
+      seen.add(cur);
+      cur = variantParent.get(cur);
+    }
   }
 }
 
