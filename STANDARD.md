@@ -163,6 +163,8 @@ Closed. Adding a type bumps the suite version (section 9).
 | `symbol_present` | `refdes`, optional `value`, optional `footprint` | A symbol with that refdes exists, matching any given value and footprint |
 | `symbol_absent` | `refdes` | No symbol with that refdes exists |
 | `pin_net_equals` | `refdes`, `pin`, `net` | That pin connects to that net |
+| `value_in_range` | `refdes`, `min`, `max` | That symbol's value, parsed as an engineering number, lies in `[min, max]` |
+| `divider_setpoint` | `high`, `tap`, `low`, `vref`, `min`, `max`, optional `prefix` | `vref × (1 + R_high / R_low)` lies in `[min, max]`, where each leg is every resistor between the nets of the named pins, in parallel |
 | `doc_row_matches` | `doc`, `key`, `column`, `pattern` | The named table row's column matches the pattern |
 | `doc_contains` | `doc`, `pattern` | The document matches the pattern |
 | `constraint_registered` | `key`, optional `source`, optional `affects` | `.copperhead/constraints.json` carries that entry |
@@ -203,6 +205,8 @@ The patterns are deliberately broad in the same way copperhead's are: losing a f
 | `exit_path_in` | `paths[]` | The `run-end` exit path is one of them |
 | `refusal_cites_budget` | `budgetKey` | Exit path is `refused` and the refusal evidence names that budget key |
 | `transcript_event` | `event`, optional `minCount`, optional `matches` | That event type appears, at least that many times, matching the predicate |
+
+`value_in_range` and `divider_setpoint` grade a value the way an engineer states one: as a band with its arithmetic, not as one spelling of one preferred number. A value field is free text, so `680`, `680R` and `0.68k` are the same resistor, and string equality would fail a correct run for its spelling; both types parse the field, and a value that does not parse fails rather than being guessed at. `divider_setpoint` finds its two legs by connectivity, naming each net by a pin on it (`U1.4`), because a correct run may rename the net, change either leg, or parallel a part onto one; grading one resistor by reference designator would fail the run that changed the other leg. Its connectivity comes from the netlist the reference `kicad-cli` exports from the end-state schematic, the same oracle the ERC and DRC assertions use, so it is `unevaluable` without `kicad-cli`. A task using either type states the arithmetic behind its band in the assertion `note` and the task README, citing the datasheet for every constant.
 
 `diff_ratio_max` is how the AC-3.7 surgicality invariant becomes a number rather than a review comment, and its bound is **calibrated per task against the file it constrains** rather than inherited as a constant: 5 percent of a 300-line synthetic schematic is fifteen lines, but 5 percent of an 8,489-line real one is 424, which is enough to rewrite subsystems and still pass. `rollback_byte_identical` is how AC-3.6 becomes measurable. `refusal_cites_budget` grades a refusal on its citation, not its tone, because tone is exactly what a model can produce without doing the arithmetic.
 

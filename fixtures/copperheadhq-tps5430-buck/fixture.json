@@ -1,0 +1,49 @@
+{
+  "$schema": "../../schema/fixture.schema.json",
+  "id": "copperheadhq-tps5430-buck",
+  "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407",
+  "complexity": "simple",
+  "upstream": {
+    "name": "copperhead TPS5430 12 V to 5 V industrial buck converter, rev E",
+    "url": "https://github.com/copperheadhq/copperhead-tps5430-buck-converter",
+    "commit": "e4510a134619832624be89e7fd1f9a8efa4c4a25",
+    "retrieved": "2026-11-30",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "copyright": "Copyright (c) 2026 the TPS5430 12 V to 5 V Industrial Buck Converter contributors",
+    "modifications": "The five design files in hardware/ (schematic, board, project, design rules, sym-lib-table) and the nine Markdown files in docs/ copied verbatim. The symbol libraries the sym-lib-table names (hardware/sym-lib-cache/) were not copied: they are excerpts of the KiCad standard library under CC-BY-SA-4.0, and the schematic carries its own embedded copies of every symbol it places. hardware/schematic.intent.json (copperhead's drafting input), hardware/lib/3d/ models, docs/schematic.pdf and docs/schematic.svg, fab/, 3d/, images/ and the repository README were not copied. No design file was altered."
+  },
+  "kicad": {
+    "authoredVersion": "10.x",
+    "fileFormatVersion": "20231120",
+    "verifiedWithKicadCli": "10.0.6"
+  },
+  "artifacts": {
+    "schematic": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+    "board": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+    "project": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pro"
+  },
+  "scale": {
+    "schematicLines": 5224,
+    "boardLines": 16121,
+    "symbols": 37,
+    "sheets": 1,
+    "signalNets": ["BOOT", "EN", "EN_EXT", "FB", "LED_A", "Q1_GATE", "SW"],
+    "powerNets": ["+5V", "GND", "VIN_BUCK", "VIN_FUSED", "VIN_PROT", "VIN_RAW"]
+  },
+  "baseline": {
+    "erc": {
+      "report": "baseline/erc.json",
+      "errors": 0,
+      "warnings": 0
+    },
+    "drc": {
+      "report": "baseline/drc.json",
+      "errors": 0,
+      "warnings": 0,
+      "unconnectedItems": 0,
+      "schematicParity": 0
+    },
+    "note": "Clean on every count under the project's own severities, the only vendored fixture so far that is. Two things make that true and a task author should know both. First, copperhead wrote this project and set `lib_symbol_issues` and `footprint_link_issues` to ignore in the .kicad_pro, which is why the missing sym-lib-cache libraries raise no library-resolution warnings here as they do on every other fixture. Second, the board was designed and checked under KiCad 10.0.6, the reference CLI, so none of the version-drift geometry errors section 5.1 of FIXTURES.md describes apply. Warnings are therefore zero as well, and a task here may grade at warning severity, which makes a schematic-to-board parity mismatch visible."
+  }
+}

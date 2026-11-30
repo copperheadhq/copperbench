@@ -10,7 +10,7 @@ copperbench: a benchmark measuring language models on verified KiCad hardware ed
 
 ## Current state
 
-A working end-to-end loop, minus the agent. Validation, sandbox materialization, the three evidence adapters, 17 of the 23 assertion types (the baseline-relative ERC and DRC checks among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `results/` holds real records from the provider-free run modes.
+A working end-to-end loop, minus the agent. Validation, sandbox materialization, the three evidence adapters, 19 of the 25 assertion types (the baseline-relative ERC and DRC checks and `divider_setpoint` among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `results/` holds real records from the provider-free run modes.
 
 **Not implemented:** `--mode agent` (needs a provider credential), six assertion types (`erc_clean`, `drc_clean`, `check_clean`, `drift_clean`, `pin_net_equals`, `doc_row_matches`), the aggregate report, `LEADERBOARD.md`, and the paper generator.
 

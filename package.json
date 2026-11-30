@@ -58,7 +58,7 @@
     "wrangler": "^4.129.0"
   },
   "peerDependencies": {
-    "copperhead": "0.8.1"
+    "copperhead": "0.13.0"
   },
   "peerDependenciesMeta": {
     "copperhead": {

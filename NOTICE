@@ -52,3 +52,15 @@ fixtures/FIXTURES.md.
   Commit: 86318f6c69495b8308354b6393d85229177b26ae
   Included at: fixtures/zhiayang-mikoto/
   License text: fixtures/zhiayang-mikoto/LICENSE
+
+* copperhead TPS5430 12 V to 5 V industrial buck converter, rev E
+  Copyright (c) 2026 the TPS5430 12 V to 5 V Industrial Buck Converter
+  contributors
+  Licensed under the Apache License, Version 2.0. Upstream licenses its
+  hardware under Apache-2.0 and offers its docs/ Markdown under Apache-2.0
+  alongside CC-BY-4.0; both are included here under Apache-2.0. Fabrication
+  outputs, 3D models and images are not included.
+  Source: <https://github.com/copperheadhq/copperhead-tps5430-buck-converter>
+  Commit: e4510a134619832624be89e7fd1f9a8efa4c4a25
+  Included at: fixtures/copperheadhq-tps5430-buck/
+  License text: fixtures/copperheadhq-tps5430-buck/LICENSE

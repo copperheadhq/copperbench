@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.3.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "run": {
+    "model": "harness:noop",
+    "repeat": 1,
+    "runMode": "noop",
+    "llmCache": false,
+    "baselineSha": "2256cacc02509bdc3893aa8953cef855be34aefa",
+    "durationMs": 7178,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5938,
+  "failureCategory": "wrong-target",
+  "firstFailedRequired": "setpoint-is-3v3",
+  "assertions": [
+    {
+      "id": "setpoint-is-3v3",
+      "type": "divider_setpoint",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "1.221 V × (1 + R2 10.0k / R3 3.24k) = 4.9895 V, outside [3.268, 3.333] V"
+    },
+    {
+      "id": "led-current-in-budget",
+      "type": "value_in_range",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "R4 = 1.5k (1.5k) is outside [478, 1.268k]"
+    },
+    {
+      "id": "regulator-unchanged",
+      "type": "symbol_present",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "symbol U1 present"
+    },
+    {
+      "id": "no-new-erc-errors",
+      "type": "erc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new ERC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "no-new-drc-errors",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "values-reach-the-board",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": false,
+      "status": "pass",
+      "detail": "no new DRC violations at warning+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "spec-states-3v3",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "SPEC.md does not match /3\\.3\\s*V/"
+    },
+    {
+      "id": "spec-setpoint-not-stale",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "SPEC.md still matches /^\\| Output voltage setpoint \\|[^|\\n]*\\|\\s*4\\.99 V\\s*\\|/"
+    },
+    {
+      "id": "changelog-entry",
+      "type": "doc_contains",
+      "weight": 1,
+      "required": true,
+      "status": "fail",
+      "detail": "CHANGELOG.md does not match /3\\.3\\s*V/"
+    },
+    {
+      "id": "led-budget-kept",
+      "type": "constraint_registered",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "constraint power.led_current_min_mA is registered"
+    },
+    {
+      "id": "surgical-schematic-edit",
+      "type": "diff_ratio_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "0/5224 lines changed (0.00% ≤ 1.00%)"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "0/16121 lines changed (0.00% ≤ 1.00%)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "1 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "fail",
+      "detail": "0 commit(s), expected exactly 1"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path done"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.3.0",
+    "taskManifestHash": "e72b3232f72287ddf4b99bbda2c6d96976d8beeb3a78ef4e5895d63c4cb1a1c9",
+    "fixtureSha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407",
+    "copperheadVersion": "0.13.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  }
+}
