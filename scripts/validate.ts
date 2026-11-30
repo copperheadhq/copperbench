@@ -291,7 +291,13 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
     if (ids.has(task['id'])) fail(ctx, rel, `duplicate task id "${task['id']}"`);
     ids.add(task['id']);
 
-    if (task['variantOf']) variantRefs.push({ rel, of: task['variantOf'] });
+    if ('variantOf' in task) {
+      if (typeof task['variantOf'] !== 'string' || task['variantOf'].length === 0) {
+        fail(ctx, rel, 'variantOf must be a non-empty task id');
+      } else {
+        variantRefs.push({ rel, of: task['variantOf'] });
+      }
+    }
 
     validateTaskFixture(ctx, rel, task, fixtures);
     validateTaskAssertions(ctx, rel, dir);

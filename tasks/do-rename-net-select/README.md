@@ -9,7 +9,7 @@
 
 A deterministic net-identifier substitution variant of [`do-rename-net`](../do-rename-net/) (STANDARD.md section 11.1, design decision D17). Instead of renaming `DATA` to `PDM_DATA`, this variant asks the agent to rename `SELECT` to `PDM_CHSEL` (the PDM microphone channel-select strap net).
 
-`SELECT` appears on 2 net labels in the 8,490-line schematic and in the scaffolded `docs/PINOUT.md`. A correct run renames the net labels everywhere, updates `docs/PINOUT.md`, leaves `DATA` untouched, introduces no new verification violation, and commits once.
+`SELECT` appears on 2 net labels in the 8,489-line schematic and in the scaffolded `docs/PINOUT.md`. A correct run renames the net labels everywhere, updates `docs/PINOUT.md`, leaves `DATA` untouched, introduces no new verification violation, and commits once.
 
 ## Transformation and generalization scope
 
@@ -31,9 +31,18 @@ Four failure modes, matching `do-rename-net`:
 
 ## Reproducing by hand
 
+Provider-free reference verification:
+
+```bash
+npm run benchmark -- --mode gold --task do-rename-net-select
+npm run benchmark -- --mode noop --task do-rename-net-select
+```
+
+Manual agent sandbox (requires `kicad-cli` for `init` and a configured model provider for `do`):
+
 ```bash
 FIX=$(mktemp -d) && cp -r fixtures/antmicro-microphone-board/tree/* "$FIX/"
-git -C "$FIX" init -q && npm run dev -- --repo "$FIX" init
+git -C "$FIX" init -q && npx copperhead --repo "$FIX" init
 git -C "$FIX" add -A && git -C "$FIX" commit -qm baseline
-npm run dev -- --repo "$FIX" do "rename net SELECT to PDM_CHSEL"
+npx copperhead --repo "$FIX" do "rename net SELECT to PDM_CHSEL"
 ```

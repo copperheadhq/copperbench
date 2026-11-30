@@ -2,19 +2,23 @@
 // (OpenSpec 6.5, STANDARD.md section 11.1, D17). Offline: no provider, no network.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { loadTasks, scoreSandbox } from '../scripts/benchmark.ts';
+import { loadTasks, runGold, scoreSandbox, type GoldSolution } from '../scripts/benchmark.ts';
 import { VARIANT_SPECS } from '../scripts/generate-variants.ts';
 import { git } from '../scripts/lib/git.ts';
 import { hashFixtureTree } from '../scripts/lib/hash.ts';
-import { buildRecord, taskManifestHash, writeRecord } from '../scripts/lib/record.ts';
+import { exportNetlist } from '../scripts/lib/netlist.ts';
 import { materialize } from '../scripts/lib/sandbox.ts';
-import { generateNetRenameVariant, replaceTokensSinglePass } from '../scripts/lib/variants.ts';
+import {
+  generateNetRenameVariant,
+  replaceTokensSinglePass,
+  writeGeneratedVariant,
+} from '../scripts/lib/variants.ts';
 import { kicadCliAvailable } from '../scripts/lib/verification.ts';
 import { validateSuite } from '../scripts/validate.ts';
 import { makeSuite, REPO } from './helpers.ts';
@@ -88,53 +92,13 @@ async function evaluateControl(
 }
 
 function applyGoldToSandbox(sandboxDir: string, goldTaskId: string): void {
-  const gold = JSON.parse(readFileSync(path.join(REPO, 'test', 'gold', `${goldTaskId}.json`), 'utf8')) as {
-    files?: Record<string, string>;
-    replacements?: Array<{ path: string; from: string; to: string; all?: boolean }>;
-  };
-  for (const [rel, body] of Object.entries(gold.files ?? {})) {
-    const abs = path.join(sandboxDir, rel);
-    mkdirSync(path.dirname(abs), { recursive: true });
-    writeFileSync(abs, body);
-  }
-  for (const r of gold.replacements ?? []) {
-    const abs = path.join(sandboxDir, r.path);
-    const before = readFileSync(abs, 'utf8');
-    const after = r.all === false ? before.replace(r.from, r.to) : before.split(r.from).join(r.to);
-    writeFileSync(abs, after);
-  }
-}
-
-function exportNetlist(schematicAbs: string): string {
-  const dir = tmp();
-  const out = path.join(dir, 'netlist.net');
-  execFileSync('kicad-cli', ['sch', 'export', 'netlist', '--format', 'kicadsexpr', '--output', out, schematicAbs], {
-    stdio: 'ignore',
+  const gold = JSON.parse(readFileSync(path.join(REPO, 'test', 'gold', `${goldTaskId}.json`), 'utf8')) as GoldSolution;
+  // Delegate to production runGold (including its unmatched-replacement guard)
+  // while leaving commit control to evaluateControl.
+  runGold({ dir: sandboxDir, baselineSha: '', setupSkipped: [], cleanup: () => {} }, { id: goldTaskId }, {
+    ...gold,
+    commit: false,
   });
-  return readFileSync(out, 'utf8');
-}
-
-function extractAllNets(netlistText: string): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  const netHeaderRe = /\(net\s+\(code "[^"]+"\)\s+\(name "([^"]+)"\)/g;
-  const headers: Array<{ name: string; start: number }> = [];
-  let hm: RegExpExecArray | null;
-  while ((hm = netHeaderRe.exec(netlistText)) !== null) {
-    headers.push({ name: hm[1]!, start: hm.index });
-  }
-  for (let i = 0; i < headers.length; i++) {
-    const start = headers[i]!.start;
-    const end = i + 1 < headers.length ? headers[i + 1]!.start : netlistText.length;
-    const block = netlistText.slice(start, end);
-    const nodes: string[] = [];
-    const nodeRe = /\(node\s+\(ref "([^"]+)"\)\s+\(pin "([^"]+)"\)/g;
-    let nm: RegExpExecArray | null;
-    while ((nm = nodeRe.exec(block)) !== null) {
-      nodes.push(`${nm[1]}:${nm[2]}`);
-    }
-    result[headers[i]!.name] = nodes.sort();
-  }
-  return result;
 }
 
 describe('deterministic variant generation', () => {
@@ -174,7 +138,7 @@ describe('deterministic variant generation', () => {
     );
   });
 
-  it('rejects destination-name collisions and missing source nets', () => {
+  it('rejects destination-name collisions, missing source nets, and inconsistent base-task contracts', () => {
     const base = VARIANT_SPECS[0]!;
     expect(() =>
       generateNetRenameVariant(REPO, { ...base, targetToNet: 'GND' }),
@@ -185,82 +149,129 @@ describe('deterministic variant generation', () => {
     expect(() =>
       generateNetRenameVariant(REPO, { ...base, variantTaskId: base.baseTaskId }),
     ).toThrow(/differ/i);
+    // Finding 1: inconsistent sourceFromNet must fail closed rather than corrupting prompt/gold.
+    expect(() =>
+      generateNetRenameVariant(REPO, { ...base, sourceFromNet: 'NONEXISTENT' }),
+    ).toThrow(/does not match sourceFromNet/i);
+    expect(() =>
+      generateNetRenameVariant(REPO, { ...base, sourceToNet: 'WRONG_DEST' }),
+    ).toThrow(/does not match .*sourceToNet/i);
+    // Finding 8: reject invalid/path-traversal task IDs and overwriting unrelated tasks.
+    expect(() =>
+      generateNetRenameVariant(REPO, { ...base, variantTaskId: '../evil' }),
+    ).toThrow(/must match/i);
+    const generated = generateNetRenameVariant(REPO, base);
+    const unrelatedSuite = makeSuite();
+    tmps.push(unrelatedSuite.root);
+    mkdirSync(path.join(unrelatedSuite.root, generated.taskDirRel), { recursive: true });
+    writeFileSync(
+      path.join(unrelatedSuite.root, generated.taskDirRel, 'task.json'),
+      JSON.stringify({ id: base.variantTaskId }),
+    );
+    expect(() => writeGeneratedVariant(unrelatedSuite.root, generated)).toThrow(/refusing to overwrite unrelated task/i);
   });
 
-  it('rejects self-referential and cyclic variantOf provenance in validateSuite', () => {
-    const s = makeSuite();
-    tmps.push(s.root);
-    s.patch('tasks/do-demo/task.json', (j) => {
+  it('validates variantOf provenance contracts (valid, missing, self-ref, 2-cycle, 3-cycle, empty, acyclic chain)', () => {
+    const addTask = (s: ReturnType<typeof makeSuite>, id: string, variantOf?: string) => {
+      const dir = path.join(s.root, 'tasks', id);
+      mkdirSync(dir, { recursive: true });
+      const base = JSON.parse(readFileSync(path.join(s.root, 'tasks', 'do-demo', 'task.json'), 'utf8')) as Record<
+        string,
+        any
+      >;
+      base['id'] = id;
+      if (variantOf !== undefined) base['variantOf'] = variantOf;
+      else delete base['variantOf'];
+      writeFileSync(path.join(dir, 'task.json'), JSON.stringify(base, null, 2));
+      cpSync(path.join(s.root, 'tasks', 'do-demo', 'assertions.json'), path.join(dir, 'assertions.json'));
+      cpSync(path.join(s.root, 'tasks', 'do-demo', 'README.md'), path.join(dir, 'README.md'));
+    };
+
+    // Valid original -> variant
+    const valid = makeSuite();
+    tmps.push(valid.root);
+    addTask(valid, 'do-demo-v1', 'do-demo');
+    expect(validateSuite(valid.root).ok).toBe(true);
+
+    // Valid acyclic chain (v2 -> v1 -> do-demo)
+    addTask(valid, 'do-demo-v2', 'do-demo-v1');
+    expect(validateSuite(valid.root).ok).toBe(true);
+
+    // Missing parent
+    const missing = makeSuite();
+    tmps.push(missing.root);
+    addTask(missing, 'do-demo-v1', 'no-such-task');
+    expect(validateSuite(missing.root).findings.some((f) => f.what.includes('does not exist'))).toBe(true);
+
+    // Empty variantOf
+    const empty = makeSuite();
+    tmps.push(empty.root);
+    addTask(empty, 'do-demo-v1', '');
+    expect(validateSuite(empty.root).findings.some((f) => f.what.includes('non-empty'))).toBe(true);
+
+    // Self-reference
+    const selfRef = makeSuite();
+    tmps.push(selfRef.root);
+    selfRef.patch('tasks/do-demo/task.json', (j) => {
       j.variantOf = 'do-demo';
     });
-    const r = validateSuite(s.root);
-    expect(r.ok).toBe(false);
-    expect(r.findings.some((f) => f.what.includes('cycle'))).toBe(true);
+    expect(validateSuite(selfRef.root).findings.some((f) => f.what.includes('cycle'))).toBe(true);
+
+    // Two-node cycle (a -> b -> a)
+    const twoCycle = makeSuite();
+    tmps.push(twoCycle.root);
+    addTask(twoCycle, 'var-a', 'var-b');
+    addTask(twoCycle, 'var-b', 'var-a');
+    expect(validateSuite(twoCycle.root).findings.some((f) => f.what.includes('cycle'))).toBe(true);
+
+    // Three-node cycle (a -> b -> c -> a)
+    const threeCycle = makeSuite();
+    tmps.push(threeCycle.root);
+    addTask(threeCycle, 'var-a', 'var-b');
+    addTask(threeCycle, 'var-b', 'var-c');
+    addTask(threeCycle, 'var-c', 'var-a');
+    expect(validateSuite(threeCycle.root).findings.some((f) => f.what.includes('cycle'))).toBe(true);
+  });
+
+  it('production runGold throws on unmatched replacement anchor', () => {
+    const dir = tmp();
+    mkdirSync(path.join(dir, 'hardware'), { recursive: true });
+    writeFileSync(path.join(dir, 'hardware/test.kicad_sch'), '(kicad_sch)\n');
+    expect(() =>
+      runGold(
+        { dir, baselineSha: '', setupSkipped: [], cleanup: () => {} },
+        { id: 'do-test' },
+        {
+          replacements: [{ path: 'hardware/test.kicad_sch', from: '(label "MISSING"', to: '(label "NEW"' }],
+          transcript: [],
+        },
+      ),
+    ).toThrow(/matched nothing/);
   });
 });
 
-describe('variantOf provenance in result records', () => {
-  it('propagates variantOf for variants and null for base tasks, validating against result.schema.json', () => {
+describe('variantOf provenance in result records (production benchmark.ts path)', () => {
+  it('propagates variantOf for variants and null for base tasks through scripts/benchmark.ts', () => {
     const resultsDir = tmp();
-    const [baseTask] = loadTasks('do-rename-net');
-    const [varTask] = loadTasks('do-rename-net-select');
-    expect(baseTask).toBeDefined();
-    expect(varTask).toBeDefined();
+    const tsxCli = path.join(REPO, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+    for (const taskId of ['do-rename-net', 'do-rename-net-select']) {
+      execFileSync(
+        process.execPath,
+        [tsxCli, path.join(REPO, 'scripts', 'benchmark.ts'), '--mode', 'gold', '--task', taskId, '--results', resultsDir],
+        { cwd: REPO, encoding: 'utf8' },
+      );
+    }
 
-    const dummyScore = {
-      verdict: 'pass' as const,
-      partialCredit: 1,
-      firstFailedRequired: undefined,
-      failureCategory: undefined,
-      outcomes: [
-        { id: 'ok', type: 'net_present', status: 'pass' as const, weight: 1, required: true, detail: 'ok' },
-      ],
-    };
+    const date = new Date().toISOString().slice(0, 10);
+    const baseRec = JSON.parse(
+      readFileSync(path.join(resultsDir, date, 'harness-gold', 'do-rename-net', 'run-1.json'), 'utf8'),
+    ) as { task: { variantOf: string | null } };
+    const varRec = JSON.parse(
+      readFileSync(path.join(resultsDir, date, 'harness-gold', 'do-rename-net-select', 'run-1.json'), 'utf8'),
+    ) as { task: { variantOf: string | null } };
 
-    const baseRec = buildRecord(REPO, {
-      taskId: baseTask!.id,
-      tier: baseTask!.manifest['tier'],
-      mode: baseTask!.manifest['mode'],
-      expectedOutcome: baseTask!.manifest['expectedOutcome'],
-      variantOf: baseTask!.manifest['variantOf'] ?? null,
-      model: 'harness:gold',
-      repeat: 1,
-      fixtureId: 'antmicro-microphone-board',
-      fixtureSha256: baseTask!.manifest['fixture'].sha256,
-      taskManifestHash: taskManifestHash(baseTask!.dir),
-      baselineSha: 'a'.repeat(40),
-      runMode: 'gold',
-      llmCache: false,
-      setupSkipped: [],
-      durationMs: 1,
-      score: dummyScore,
-    });
-    const varRec = buildRecord(REPO, {
-      taskId: varTask!.id,
-      tier: varTask!.manifest['tier'],
-      mode: varTask!.manifest['mode'],
-      expectedOutcome: varTask!.manifest['expectedOutcome'],
-      variantOf: varTask!.manifest['variantOf'] ?? null,
-      model: 'harness:gold',
-      repeat: 1,
-      fixtureId: 'antmicro-microphone-board',
-      fixtureSha256: varTask!.manifest['fixture'].sha256,
-      taskManifestHash: taskManifestHash(varTask!.dir),
-      baselineSha: 'b'.repeat(40),
-      runMode: 'gold',
-      llmCache: false,
-      setupSkipped: [],
-      durationMs: 1,
-      score: dummyScore,
-    });
-
-    expect((baseRec['task'] as Record<string, unknown>)['variantOf']).toBeNull();
-    expect((varRec['task'] as Record<string, unknown>)['variantOf']).toBe('do-rename-net');
-
-    const p1 = writeRecord(resultsDir, baseRec, '2026-11-30/harness-gold/do-rename-net/run-1.json');
-    const p2 = writeRecord(resultsDir, varRec, '2026-11-30/harness-gold/do-rename-net-select/run-1.json');
-    expect(existsSync(p1)).toBe(true);
-    expect(existsSync(p2)).toBe(true);
+    expect(baseRec.task.variantOf).toBeNull();
+    expect(varRec.task.variantOf).toBe('do-rename-net');
   });
 });
 
@@ -392,39 +403,56 @@ describe('experimental controls on do-rename-net-select', () => {
     expect(score.outcomes.find((o) => o.id === 'new-net-exists')?.status).toBe('fail');
   });
 
-  it('authoritative KiCad netlist confirms complete net-graph equivalence and intact lib_symbols', () => {
-    if (!hasKicad) return;
+  it.skipIf(!hasKicad)(
+    'authoritative KiCad netlist confirms complete net-graph equivalence and intact lib_symbols',
+    () => {
+      const fixtureTree = path.join(REPO, 'fixtures/antmicro-microphone-board/tree');
+      const baselineSandbox = materialize({ treeDir: fixtureTree });
+      tmps.push(baselineSandbox.dir);
+      const variantSandbox = materialize({ treeDir: fixtureTree });
+      tmps.push(variantSandbox.dir);
+      applyGoldToSandbox(variantSandbox.dir, 'do-rename-net-select');
 
-    const fixtureTree = path.join(REPO, 'fixtures/antmicro-microphone-board/tree');
-    const baselineSandbox = materialize({ treeDir: fixtureTree });
-    tmps.push(baselineSandbox.dir);
-    const variantSandbox = materialize({ treeDir: fixtureTree });
-    tmps.push(variantSandbox.dir);
-    applyGoldToSandbox(variantSandbox.dir, 'do-rename-net-select');
-
-    const baseSch = readFileSync(path.join(baselineSandbox.dir, 'hardware/microphone-board.kicad_sch'), 'utf8');
-    const varSch = readFileSync(path.join(variantSandbox.dir, 'hardware/microphone-board.kicad_sch'), 'utf8');
-    const libBlock = (s: string) => {
-      const start = s.indexOf('(lib_symbols');
-      let depth = 0;
-      for (let i = start; i < s.length; i++) {
-        if (s[i] === '(') depth++;
-        else if (s[i] === ')') {
-          depth--;
-          if (depth === 0) return s.slice(start, i + 1);
+      const baseSch = readFileSync(path.join(baselineSandbox.dir, 'hardware/microphone-board.kicad_sch'), 'utf8');
+      const varSch = readFileSync(path.join(variantSandbox.dir, 'hardware/microphone-board.kicad_sch'), 'utf8');
+      const libBlock = (s: string) => {
+        const start = s.indexOf('(lib_symbols');
+        if (start < 0) return '';
+        let depth = 0;
+        for (let i = start; i < s.length; i++) {
+          if (s[i] === '(') depth++;
+          else if (s[i] === ')') {
+            depth--;
+            if (depth === 0) return s.slice(start, i + 1);
+          }
         }
-      }
-      return '';
-    };
-    expect(libBlock(varSch)).toBe(libBlock(baseSch));
+        return '';
+      };
+      const baseLib = libBlock(baseSch);
+      expect(baseLib.startsWith('(lib_symbols')).toBe(true);
+      expect(baseLib.length).toBeGreaterThan(1000);
+      expect(libBlock(varSch)).toBe(baseLib);
 
-    const baseNets = extractAllNets(exportNetlist(path.join(baselineSandbox.dir, 'hardware/microphone-board.kicad_sch')));
-    const varNets = extractAllNets(exportNetlist(path.join(variantSandbox.dir, 'hardware/microphone-board.kicad_sch')));
+      const baseNetlist = exportNetlist(
+        path.join(baselineSandbox.dir, 'hardware/microphone-board.kicad_sch'),
+        baselineSandbox.dir,
+      );
+      const varNetlist = exportNetlist(
+        path.join(variantSandbox.dir, 'hardware/microphone-board.kicad_sch'),
+        variantSandbox.dir,
+      );
+      expect(baseNetlist).toBeDefined();
+      expect(varNetlist).toBeDefined();
 
-    // Every net in the entire graph except /SELECT -> /PDM_CHSEL must be identical.
-    const expectedVarNets = { ...baseNets };
-    expectedVarNets['/PDM_CHSEL'] = expectedVarNets['/SELECT']!;
-    delete expectedVarNets['/SELECT'];
-    expect(varNets).toEqual(expectedVarNets);
-  });
+      const selectNodes = baseNetlist!.nets.get('/SELECT');
+      expect(selectNodes).toEqual(['MK1.2', 'R2.1', 'R3.2']);
+      expect(varNetlist!.nets.get('/SELECT')).toBeUndefined();
+      expect(varNetlist!.nets.get('/PDM_CHSEL')).toEqual(selectNodes);
+
+      const expectedNets = new Map(baseNetlist!.nets);
+      expectedNets.set('/PDM_CHSEL', selectNodes!);
+      expectedNets.delete('/SELECT');
+      expect(varNetlist!.nets).toEqual(expectedNets);
+    },
+  );
 });

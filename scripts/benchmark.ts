@@ -45,7 +45,7 @@ interface Task {
   assertions: AssertionSpec[];
 }
 
-interface GoldSolution {
+export interface GoldSolution {
   /** Files written verbatim, path relative to the sandbox. */
   files?: Record<string, string>;
   /** Surgical in-place replacements, the shape a real edit takes. */
@@ -136,7 +136,7 @@ function runNoop(sandbox: Sandbox, task: Task): void {
   ]);
 }
 
-function runGold(sandbox: Sandbox, task: Task, gold: GoldSolution): void {
+export function runGold(sandbox: Sandbox, task: { id: string }, gold: GoldSolution): void {
   for (const [rel, body] of Object.entries(gold.files ?? {})) {
     const abs = path.join(sandbox.dir, rel);
     mkdirSync(path.dirname(abs), { recursive: true });
