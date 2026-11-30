@@ -255,11 +255,17 @@ describe('variantOf provenance in result records (production benchmark.ts path)'
     const resultsDir = tmp();
     const tsxCli = path.join(REPO, 'node_modules', 'tsx', 'dist', 'cli.mjs');
     for (const taskId of ['do-rename-net', 'do-rename-net-select']) {
-      execFileSync(
-        process.execPath,
-        [tsxCli, path.join(REPO, 'scripts', 'benchmark.ts'), '--mode', 'gold', '--task', taskId, '--results', resultsDir],
-        { cwd: REPO, encoding: 'utf8' },
-      );
+      try {
+        execFileSync(
+          process.execPath,
+          [tsxCli, path.join(REPO, 'scripts', 'benchmark.ts'), '--mode', 'gold', '--task', taskId, '--results', resultsDir],
+          { cwd: REPO, encoding: 'utf8' },
+        );
+      } catch (e) {
+        // Without kicad-cli, benchmark.ts exits 1 for `unscoreable` after writing the record.
+        const err = e as { status?: number };
+        if (hasKicad || err.status !== 1) throw e;
+      }
     }
 
     const date = new Date().toISOString().slice(0, 10);
