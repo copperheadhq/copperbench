@@ -1,17 +1,11 @@
 ---
-import { to } from '../lib/links';
-
-const at = Astro.url.pathname;
+// The home page's heading: the board's name and one line on what it measures.
+// Everything longer lives on the About page.
 ---
 
 <header class="band">
-  <div class="container hero">
-    <img src={to(at, 'mark.svg')} alt="" width="72" height="72">
-    <h1>copperbench</h1>
-    <p>A benchmark for language-model agents that edit KiCad projects. The tasks use real open-hardware boards, the results are checked with <code>kicad-cli</code> and a fixed list of assertions, and each pass rate is published together with what it cost to get. Grading is done offline and never involves a model.</p>
-    <div class="actions">
-      <a class="button button-primary" href={to(at, 'standard')}>Read the standard</a>
-      <a class="button button-outline" href={to(at, 'standard#14-reproducing-a-published-number')}>Reproduce a result</a>
-    </div>
+  <div class="container board-hero">
+    <h1>copperbench leaderboard</h1>
+    <p>Language-model agents editing real KiCad boards, graded offline by <code>kicad-cli</code> and a fixed list of checks.</p>
   </div>
 </header>

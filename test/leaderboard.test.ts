@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aggregate,
+  aggregateOverall,
   buildLeaderboard,
   harnessTable,
   segregate,
@@ -126,6 +127,25 @@ describe('aggregate', () => {
       rec({ model: 'blocked', verdict: 'unscoreable' }),
     ])[task[1].tier];
     expect(rows.map((r) => r.model)).toEqual(['cheap', 'dear', 'loser', 'blocked']);
+  });
+});
+
+describe('aggregateOverall', () => {
+  it('puts every task in one row per model, with cost, time and output tokens per run', () => {
+    const a = rec({ verdict: 'pass', usd: 1 });
+    const b = rec({ verdict: 'fail', usd: 3 });
+    a.record.run.durationMs = 60_000;
+    b.record.run.durationMs = 180_000;
+    a.record.stats = { exitPath: 'done', turnsUsed: 1, maxTurns: 40, tokensIn: 10, tokensOut: 1_000 };
+    b.record.stats = { exitPath: 'done', turnsUsed: 1, maxTurns: 40, tokensIn: 10, tokensOut: 3_000 };
+    const [row] = aggregateOverall([a, b, rec({ runMode: 'gold', model: 'harness:gold' })]);
+    expect(row).toMatchObject({ model: 'model-a', runs: 2, passes: 1, strictPassRate: 0.5, costPerTask: 2, meanDurationMs: 120_000, meanTokensOut: 2_000 });
+  });
+
+  it('leaves output tokens unknown when no run recorded them, rather than zero', () => {
+    const [row] = aggregateOverall([rec({ verdict: 'pass' })]);
+    expect(row?.meanTokensOut).toBeNull();
+    expect(row?.costPerTask).toBeNull();
   });
 });
 

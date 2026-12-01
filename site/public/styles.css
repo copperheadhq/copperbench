@@ -563,3 +563,15 @@ code {
   .toc ol { columns: 1; }
   .table.facts th { width: 8rem; white-space: normal; }
 }
+
+/* The home page leaderboard: a title, one line, one table (SWE-bench and EEBench shape). */
+.board-hero { padding-block: 2.25rem 1.75rem; display: grid; gap: 0.5rem; }
+.board-hero h1 { font-size: var(--text-4xl); color: var(--band-text); letter-spacing: -0.02em; }
+.board-hero p { max-width: 44rem; font-size: var(--text-lg); line-height: 1.5; color: rgba(255, 247, 236, 0.8); }
+.board-hero p code { background: rgba(255, 255, 255, 0.08); box-shadow: none; color: var(--band-text); }
+.table.board .model { display: block; }
+.table.board .model-route { display: block; font-size: var(--text-sm); color: var(--text-muted); margin-top: 1px; }
+.board-foot { margin-top: 0.875rem; font-size: var(--text-sm); color: var(--text-muted); line-height: 1.55; }
+.board-foot a { white-space: nowrap; }
+#routes .legend { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+#routes .legend li { display: flex; gap: 0.5rem; align-items: baseline; }

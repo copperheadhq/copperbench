@@ -1,0 +1,106 @@
+---
+// Everything the leaderboard used to explain in place: what copperbench
+// measures, how a run is scored, which records are compared, what the routes
+// mean for cost, and the evidence that the tasks grade anything at all.
+import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import Discrimination from '../components/Discrimination.astro';
+import Incomparable from '../components/Incomparable.astro';
+import Status from '../components/Status.astro';
+import Fixtures from '../components/Fixtures.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { TIERS, type Tier } from '../../../scripts/lib/leaderboard.ts';
+import { capitalize, copperheadUrl, facts, plural } from '../lib/facts';
+import { to } from '../lib/links';
+
+const at = Astro.url.pathname;
+const tierCount = (t: Tier) => facts.tasks.filter((x) => x.tier === t).length;
+const variants = facts.tasks.filter((t) => t.variantOf !== null).length;
+
+const TIER_BLURB: Record<Tier, string> = {
+  simple: 'Single-sheet boards. One edit, with one other place it has to be carried through to.',
+  medium: 'Edits that have to respect a stated constraint, and requests that should be refused with a reason that points at the file.',
+  hard: 'Multi-sheet designs and layout work, where a change has to be followed through across the board.',
+};
+---
+
+<Base
+  title="About copperbench"
+  description="What copperbench measures, how a run is scored, which records are compared, and why some routes carry no cost."
+>
+  <Sidebar />
+  <div class="main">
+    <header class="band">
+      <div class="container hero">
+        <img src={to(at, 'mark.svg')} alt="" width="72" height="72">
+        <h1>About copperbench</h1>
+        <p>A benchmark for language-model agents that edit KiCad projects. The tasks use real open-hardware boards, the results are checked with <code>kicad-cli</code> and a fixed list of assertions, and each pass rate is published together with what it cost to get. Grading is done offline and never involves a model.</p>
+        <div class="actions">
+          <a class="button button-primary" href={to(at, 'standard')}>Read the standard</a>
+          <a class="button button-outline" href={to(at, 'standard#14-reproducing-a-published-number')}>Reproduce a result</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <section class="section" id="scoring">
+        <h2 class="section-title">How a run is scored</h2>
+        <p class="section-lead">
+          Each model runs inside <a href={copperheadUrl}>copperhead <Icon name="ext" /></a> on a copy of a real board. When it finishes, the run is graded from
+          three things on disk: the files it left, the diff against where it started, and copperhead's transcript. A run <b>passes</b> only
+          when every required assertion passes. The leaderboard's score is the share of scoreable runs that passed, each run counted once;
+          the standard's two headline numbers are that <b>strict pass rate</b> and <b>cost per passing task</b>, the model's total spend
+          divided by its passes.
+        </p>
+        <p class="section-lead">
+          A run is <b>unscoreable</b> when it measured something other than the model: a required assertion couldn't be evaluated (ERC with
+          no <code>kicad-cli</code> installed), or the provider ended the run (an API error or a usage limit). Unscoreable runs are kept,
+          shown after a plus sign in the Passed column, and left out of every rate.
+        </p>
+        <p class="section-lead">
+          A record is compared with others only when its suite version, task manifest hash, fixture hash and <code>kicad-cli</code> major
+          version match the checked-out suite. Records that don't match are listed under <a href="#incomparable">Not comparable</a> and stay
+          out of every figure.
+        </p>
+      </section>
+
+      <section class="section" id="routes">
+        <h2 class="section-title">Routes and cost</h2>
+        <p class="section-lead">
+          The same model can be reached several ways, and they differ in what can be known about cost and model version, so they never
+          share a row (<a href={to(at, 'standard#10-cost-accounting')}>section 10 of the standard</a>).
+        </p>
+        <ul class="legend">
+          <li><span class="tag tag-api"><Icon name="check" /></span><b>API</b>: a direct or hosted API with a known per-token price. Cost comes from the <a href={to(at, 'pricing')}>pricing table</a>, and the model version is pinned.</li>
+          <li><span class="tag tag-null"><Icon name="dash" /></span><b>Subscription login</b>: a saved Claude Code, ChatGPT or Cursor login. There is no per-token price, so cost is recorded as null, and the provider may change the model behind the login.</li>
+          <li><span class="tag tag-open"><Icon name="unlock" /></span><b>Open weights</b>: priced at the host's rate when hosted; self-hosted runs record tokens but no USD.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="tiers">
+        <h2 class="section-title">Tiers</h2>
+        <div class="cards">
+          {TIERS.map((t) => (
+            <div class="card">
+              <div class="card-header"><h4>{capitalize(t)}</h4><span class="card-count num">{plural(tierCount(t), 'task')}</span></div>
+              <p>{TIER_BLURB[t]}</p>
+              <a href={to(at, 'standard#2-the-unit-of-evaluation')}>Tier definition <Icon name="arrow" /></a>
+            </div>
+          ))}
+          <div class="card">
+            <div class="card-header"><h4>Variants</h4><span class="card-count num">{plural(variants, 'task')}</span></div>
+            <p>The same task on a deterministically altered copy of its fixture. A model that does much better on the original than on the variant has probably seen the original before.</p>
+            <a href={to(at, 'standard#111-memorization-variants')}>Memorization variants <Icon name="arrow" /></a>
+          </div>
+        </div>
+      </section>
+
+      <Discrimination />
+      <Incomparable />
+      <Status />
+      <Fixtures />
+    </div>
+    <Footer />
+  </div>
+</Base>
