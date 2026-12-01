@@ -11,7 +11,7 @@
   },
   "expectedOutcome": "edit",
   "config": {
-    "maxTurns": 80,
+    "maxTurns": 100,
     "maxRepairCycles": 5
   },
   "setup": {
@@ -21,7 +21,7 @@
     "refillZones": true
   },
   "caps": {
-    "turns": 80,
+    "turns": 100,
     "wallClockSec": 7200
   },
   "tags": [

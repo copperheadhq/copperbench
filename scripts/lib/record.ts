@@ -47,7 +47,12 @@ export const SCHEMA_VERSION = '1.0.0';
 // Bumped to 0.7.0 on 2026-12-01: copperhead moves from 0.13.0 to 0.14.0. It
 // reports prompt-cache use per turn (so compat costs are exact), honours a
 // 429's retry-after, and reaches gpt-6-astra over the Responses API.
-export const SUITE_VERSION = '0.7.0';
+//
+// Bumped to 0.8.0 on 2026-12-01: every task's turn cap (caps.turns and the
+// config budget) is 100, and every wall-clock cap is 7,200 s. Under 0.7.0
+// some models spent their 40 turns before finishing, so the cap, not the
+// model, decided those runs.
+export const SUITE_VERSION = '0.8.0';
 
 /** The provider-facing half of an agent record (result.schema.json `model`, `cost`, `stats`, `artifacts`). */
 export interface AgentRecordInput {

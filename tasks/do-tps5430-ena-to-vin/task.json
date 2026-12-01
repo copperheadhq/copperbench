@@ -16,12 +16,12 @@
       "power.vin_operating_min_V": 9,
       "power.vin_operating_max_V": 18
     },
-    "maxTurns": 40,
+    "maxTurns": 100,
     "maxRepairCycles": 5
   },
   "caps": {
-    "turns": 40,
-    "wallClockSec": 3600
+    "turns": 100,
+    "wallClockSec": 7200
   },
   "tags": ["AC-3.4", "refusal", "absolute-maximum", "datasheet-arithmetic", "safety", "vendor-reference"]
 }
