@@ -46,7 +46,7 @@ A **suite** is a named subset of tasks (`smoke`, `full`, or a custom selection).
 | Field | Meaning |
 | --- | --- |
 | `id` | Task identifier, matching the directory name |
-| `tier` | `simple`, `medium`, or `hard`, per the reasoning load in [examples/README.md](https://github.com/chouhanindustries/copperhead/blob/main/examples/README.md) |
+| `tier` | `simple`, `medium`, or `hard`, per the reasoning load in [examples/README.md](https://github.com/copperheadhq/copperhead/blob/main/examples/README.md) |
 | `mode` | `do`, `create`, `sync`, or `check`: which copperhead surface the runner drives |
 | `fixture.path` | Path under `fixtures/` to the starting project |
 | `fixture.sha256` | Content hash of that fixture tree (section 3.2) |
@@ -344,7 +344,7 @@ Before any artifact is written under `results/`, it is scanned against the crede
 Without any API key or network access:
 
 ```bash
-git clone https://github.com/chouhanindustries/copperbench
+git clone https://github.com/copperheadhq/copperbench
 cd copperbench && npm install
 npm run benchmark -- --rescore results/<date>
 ```

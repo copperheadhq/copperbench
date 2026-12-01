@@ -19,7 +19,7 @@ const at = Astro.url.pathname;
           <span class={`marker marker-${e.state}`}></span>
           <span class="state">{e.state}</span>
           <span class="text">
-            <b>{e.title}</b>: {e.text}
+            <b>{e.title}</b>: {e.text}{' '}
             {e.link && <a href={repoHref(at, e.link)}>{e.label ?? e.link} {onSite(e.link) ? '→' : <Icon name="ext" />}</a>}
           </span>
         </li>

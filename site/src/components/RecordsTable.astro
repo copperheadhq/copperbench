@@ -3,7 +3,7 @@
 // record's own page. Used on the records page for all of them and on a task
 // page for that task's.
 import type { RecordFact } from '../../../scripts/lib/site-facts.ts';
-import { recordRoute, verdictClass } from '../lib/facts';
+import { modelSlug, recordRoute, verdictClass } from '../lib/facts';
 import { to } from '../lib/links';
 
 interface Props {
@@ -39,7 +39,7 @@ const rows = [...records].sort((a, b) => b.date.localeCompare(a.date) || a.relPa
           <tr>
             <td class="mono"><a href={to(at, recordRoute(r.relPath))}>{r.relPath}</a></td>
             <td class="num muted">{r.date}</td>
-            <td class="secondary">{r.model}</td>
+            <td class="secondary"><a href={to(at, `results/models/${modelSlug(r.relPath)}`)}>{r.model}</a></td>
             {!hideTask && <td class="secondary"><a href={to(at, `tasks/${r.task}`)}>{r.task}</a></td>}
             <td class="secondary">{r.runMode}</td>
             <td class="right secondary num">{r.repeat}</td>

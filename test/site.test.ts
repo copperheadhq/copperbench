@@ -55,6 +55,8 @@ describe('siteRoute', () => {
     expect(githubUrl(REPO_URL, 'tasks/x/README.md', false)).toBe(`${REPO_URL}/blob/main/tasks/x/README.md`);
     expect(githubUrl(REPO_URL, 'scripts/', true)).toBe(`${REPO_URL}/tree/main/scripts`);
     expect(githubUrl(REPO_URL, '', false)).toBe(REPO_URL);
+    // The "rendered from" note names the build commit, so a preview links to the file it actually rendered.
+    expect(githubUrl(REPO_URL, 'STANDARD.md', false, '09863d7')).toBe(`${REPO_URL}/blob/09863d7/STANDARD.md`);
   });
 });
 

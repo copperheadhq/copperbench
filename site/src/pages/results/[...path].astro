@@ -6,7 +6,7 @@ import type { RecordFact } from '../../../../scripts/lib/site-facts.ts';
 import { kicadMajor } from '../../../../scripts/lib/leaderboard.ts';
 import Page from '../../layouts/Page.astro';
 import Icon from '../../components/Icon.astro';
-import { facts, plural, verdictClass } from '../../lib/facts';
+import { facts, modelSlug, plural, verdictClass } from '../../lib/facts';
 import { github, to } from '../../lib/links';
 
 export function getStaticPaths() {
@@ -60,15 +60,15 @@ const rawPath = `results/${r.relPath}`;
 >
   <h1 class="mono record-title">{r.relPath}</h1>
   <p class="section-lead">
-    <a href={to(at, `tasks/${rec.task.id}`)}>{rec.task.id}</a> run by <b>{r.model}</b>, repeat {rec.run.repeat}. Verdict
-    <span class={verdictClass(rec.verdict)}>{rec.verdict}</span>.
-    {rec.firstFailedRequired && <>First required assertion to fail: <code>{rec.firstFailedRequired}</code>.</>}
+    <a href={to(at, `tasks/${rec.task.id}`)}>{rec.task.id}</a> run by <a href={to(at, `results/models/${modelSlug(r.relPath)}`)}><b>{r.model}</b></a>, repeat {rec.run.repeat}. Verdict{' '}
+    <span class={verdictClass(rec.verdict)}>{rec.verdict}</span>.{' '}
+    {rec.firstFailedRequired && <>First required assertion to fail: <code>{rec.firstFailedRequired}</code>.{' '}</>}
     {rec.verdict === 'unscoreable' && <>A required assertion couldn't be evaluated, so this run counts as neither a pass nor a failure and is left out of the pass rate.</>}
   </p>
   {!r.comparable && (
     <p class="callout">
-      Not comparable with the current suite: {r.reasons.join('; ')}. This record was made under a different version of the suite and is
-      not included in any leaderboard row.
+      Not comparable with the suite as checked out: {r.reasons.join('; ')}. The record is kept for reference and is not included in any
+      leaderboard row.
     </p>
   )}
 
@@ -99,7 +99,7 @@ const rawPath = `results/${r.relPath}`;
   <section class="section" id="assertions">
     <h2 class="section-title">Assertions</h2>
     <p class="section-lead">
-      {plural(passes, 'pass')}, {plural(fails, 'failure')}, {unevaluable} unevaluable. The run passes when every required assertion passes.
+      {plural(passes, 'pass', 'passes')}, {plural(fails, 'failure')}, {unevaluable} unevaluable. The run passes when every required assertion passes.
       If a required assertion couldn't be evaluated, the run is unscoreable.
     </p>
     <div class="table-card">
@@ -135,8 +135,8 @@ const rawPath = `results/${r.relPath}`;
           {stamps.map((s) => (
             <tr>
               <td class="mono">{s.name}</td>
-              <td class="mono secondary">{s.recorded}</td>
-              <td class="mono muted">{s.expected ?? 'not compared'}</td>
+              <td class="mono secondary hash">{s.recorded}</td>
+              <td class="mono muted hash">{s.expected ?? 'not compared'}</td>
               <td>{s.match === null ? <span class="muted">n/a</span> : <span class={`verdict verdict-${s.match ? 'pass' : 'fail'}`}>{s.match ? 'yes' : 'no'}</span>}</td>
             </tr>
           ))}

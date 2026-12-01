@@ -65,7 +65,7 @@ const linkClass = (item: Item): string | undefined =>
     <ul>
       {groups.map((g) => (
         <>
-          {g.heading && <li class="section">{g.heading}</li>}
+          {g.heading && <li class="nav-heading">{g.heading}</li>}
           {g.items.map((item) => (
             <li>
               <a href={item.external ? item.href : to(at, item.href)} class={linkClass(item)} aria-current={isActive(item) ? 'page' : undefined}>

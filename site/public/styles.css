@@ -153,7 +153,7 @@ code {
 .sidebar-nav a.highlight { color: var(--accent-text); font-weight: 600; }
 .sidebar-nav a.highlight .ext { color: var(--accent-text); }
 .sidebar-nav a.highlight:hover { background: var(--accent-pill); color: var(--accent-high); }
-.sidebar-nav .section {
+.sidebar-nav .nav-heading {
   padding: 0.25rem 0.75rem;
   margin-top: 1.25rem;
   font-size: var(--text-label);
@@ -387,7 +387,7 @@ code {
 .marker-done::after { background: var(--accent); }
 .state { font-size: var(--text-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
 .timeline .text { font-size: var(--text-base); color: var(--text-secondary); }
-.timeline .text a { font-size: var(--text-sm); font-weight: 500; margin-left: 0.35rem; white-space: nowrap; }
+.timeline .text a { font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
 
 /* Footer -------------------------------------------------------------- */
 
@@ -433,7 +433,7 @@ code {
   .menu-toggle .icon { transition: transform 0.15s; }
   .sidebar.open .menu-toggle .icon { transform: rotate(180deg); }
   .sidebar-nav { display: none; padding: 0.25rem 0.75rem 0.75rem; max-height: 70vh; overflow-y: auto; }
-  .sidebar-nav .section { margin-top: 0.75rem; }
+  .sidebar-nav .nav-heading { margin-top: 0.75rem; }
   .sidebar-footer { display: none; }
   .sidebar.open .sidebar-nav, .sidebar.open .sidebar-footer { display: flex; }
   .sidebar.open .sidebar-nav { flex-direction: column; }
@@ -454,7 +454,7 @@ code {
   .tab { padding: 0.625rem 0.75rem; white-space: nowrap; }
   .filters .hint { flex-basis: 100%; }
 
-  .table { min-width: 45rem; }
+  .table:not(.facts) { min-width: 45rem; }
   .cards { grid-template-columns: minmax(0, 1fr); }
   .timeline li { grid-template-columns: 1.6rem 1fr; gap: 0.15rem 0.75rem; }
   .timeline .state, .timeline .text { grid-column: 2; }
@@ -553,6 +553,9 @@ code {
 .table.facts .artifact { display: block; }
 .table td.note { min-width: 18rem; max-width: 36rem; color: var(--text-secondary); text-wrap: pretty; }
 .table td.args { max-width: 24rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A 64-character hash may break anywhere, so a stamp table fits its card and
+   the column that says whether the stamps match stays on screen. */
+.table td.hash { overflow-wrap: anywhere; min-width: 8rem; }
 .table a.verdict:hover { color: var(--accent-text); }
 
 @media (max-width: 900px) {
