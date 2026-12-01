@@ -571,6 +571,7 @@ code {
 .board-hero p code { background: rgba(255, 255, 255, 0.08); box-shadow: none; color: var(--band-text); }
 .table.board .model { display: block; }
 .table.board .model-route { display: block; font-size: var(--text-sm); color: var(--text-muted); margin-top: 1px; }
+.table.board .single { color: var(--text-muted); }
 .board-foot { margin-top: 0.875rem; font-size: var(--text-sm); color: var(--text-muted); line-height: 1.55; }
 .board-foot a { white-space: nowrap; }
 #routes .legend { display: grid; gap: 0.5rem; padding: 0; list-style: none; }

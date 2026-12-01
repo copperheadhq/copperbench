@@ -60,7 +60,9 @@ const TIER_BLURB: Record<Tier, string> = {
         </p>
         <p class="section-lead">
           A record is compared with others only when its suite version, task manifest hash, fixture hash and <code>kicad-cli</code> major
-          version match the checked-out suite. Records that don't match are listed under <a href="#incomparable">Not comparable</a> and stay
+          version match the checked-out suite. Records that don't match {facts.leaderboard.incomparable.length > 0
+            ? <>are listed under <a href="#incomparable">Not comparable</a> and stay</>
+            : 'would be listed here and stay'}
           out of every figure.
         </p>
       </section>

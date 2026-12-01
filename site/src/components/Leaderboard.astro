@@ -31,9 +31,14 @@ const ROUTE: Record<Segment, string> = {
   'saved-login': 'Subscription login',
 };
 const route = (s: Segment | null) => (s === null ? 'route not recorded' : ROUTE[s]);
-const costTitle = (r: Row) =>
-  r.costPerTask !== null ? `${usd(r.costUsd)} over ${plural(r.runs, 'run')}` : 'No per-token price: runs on a subscription login or a self-hosted model';
-const singleRun = views.some((v) => v.rows.some((r) => r.repeats === 1));
+const UNPRICED = new Set<Segment>(['saved-login', 'open-weight-self-hosted']);
+const costTitle = (r: Row) => {
+  if (r.costPerPass !== null) return `${usd(r.costUsd)} across ${plural(r.runs, 'run')}, ${usd(r.costPerTask)} a run`;
+  if (r.segment !== null && UNPRICED.has(r.segment)) return 'No per-token price: a subscription login or a self-hosted model';
+  if (r.costUsd === null) return `Cost recorded for ${r.costedRuns} of ${plural(r.runs, 'run')}, so no total`;
+  return 'No passing run to divide the cost by';
+};
+const singleRun = views.some((v) => v.rows.some((r) => r.minRunsPerTask === 1));
 ---
 
 <section class="section" id="leaderboard">
@@ -55,9 +60,9 @@ const singleRun = views.some((v) => v.rows.some((r) => r.repeats === 1));
               <th>Model</th>
               <th class="right">Score (%)</th>
               <th class="right">Passed</th>
-              <th class="right">Cost / task</th>
-              <th class="right">Time / task</th>
-              <th class="right">Output tokens</th>
+              <th class="right" title="Total spend divided by passing runs">Cost / pass</th>
+              <th class="right">Time / run</th>
+              <th class="right">Output tokens / run</th>
             </tr>
           </thead>
           <tbody>
@@ -69,7 +74,7 @@ const singleRun = views.some((v) => v.rows.some((r) => r.repeats === 1));
                   <td class="rank num">{rank + 1}</td>
                   <td>
                     <span class="model">{r.model}</span>
-                    <span class="model-route">{route(r.segment)}</span>
+                    <span class="model-route">{route(r.segment)}{r.minRunsPerTask === 1 && <span class="single" title="At least one task has a single run: a first look, not a result"> · single run</span>}</span>
                   </td>
                   <td class="right">
                     <span class="meter">
@@ -80,7 +85,7 @@ const singleRun = views.some((v) => v.rows.some((r) => r.repeats === 1));
                   <td class="right num secondary" title={r.unscoreable > 0 ? `${plural(r.unscoreable, 'run')} could not be scored` : undefined}>
                     {r.passes}/{r.passes + r.fails}{r.unscoreable > 0 && <span class="muted"> +{r.unscoreable}</span>}
                   </td>
-                  <td class="right num secondary" title={costTitle(r)}>{usd(r.costPerTask)}</td>
+                  <td class="right num secondary" title={costTitle(r)}>{usd(r.costPerPass)}</td>
                   <td class="right num secondary">{duration(r.meanDurationMs)}</td>
                   <td class="right num secondary">{tokens(r.meanTokensOut)}</td>
                 </tr>
@@ -93,8 +98,9 @@ const singleRun = views.some((v) => v.rows.some((r) => r.repeats === 1));
   ))}
 
   <p class="board-foot">
-    Score is the share of runs that passed every required check, each run counted once. Cost, time and output tokens are per run.
-    {singleRun && ' Some models have one run per task so far, which is a first look rather than a result.'}
+    Score is the share of scoreable runs that passed every required check, each run counted once; it and cost per pass are the
+    standard's two headline numbers. Time and output tokens per run are context, not a ranking.
+    {singleRun && ' Rows marked single run rest on one run of some task: a first look, not a result.'}
     {' '}<a href={to(at, 'about')}>How it's scored</a> · <a href={to(at, 'tasks')}>The tasks</a> · <a href={to(at, 'results')}>Every run</a>
   </p>
 </section>

@@ -234,12 +234,20 @@ export interface Row {
   copperheadVersions: string[];
   latestDate: string;
   records: number;
-  /** costUsd / runs: what one attempt at a task cost; null when cost is null. */
+  /** costUsd / runs: what one attempt cost, for context; costPerPass is the headline. */
   costPerTask: number | null;
-  /** Mean wall clock per run, from the record's run.durationMs. */
+  /** Runs in the row that carry a cost, for telling an uncosted route from a partly costed one. */
+  costedRuns: number;
+  /** Mean wall clock per scoreable run (pass or fail), from the record's run.durationMs. */
   meanDurationMs: number | null;
-  /** Mean output tokens per run, from the run-end stats; null when no run recorded them. */
+  /** Mean output tokens per scoreable run, from the run-end stats; null when none recorded them. */
   meanTokensOut: number | null;
+  /**
+   * Fewest records any task in the row has. Counted, not read from the repeat
+   * index, which restarts in each dated results directory. A row whose minimum
+   * is 1 rests on a single run of some task (STANDARD.md section 8).
+   */
+  minRunsPerTask: number;
 }
 
 function segmentOf(rec: LoadedRecord): Segment | null {
@@ -298,7 +306,12 @@ function rowsFor(records: LoadedRecord[]): Row[] {
 
     const costs = recs.map(costOf);
     const costUsd = costs.every((c): c is number => c !== null) ? costs.reduce((a, c) => a + c, 0) : null;
-    const tokensOut = recs.map((r) => r.record.stats?.tokensOut).filter((t): t is number => typeof t === 'number');
+    // Time and tokens describe the runs the score counts: an unscoreable run
+    // measured the provider or the environment, not the model (D24).
+    const scored = recs.filter((r) => r.record.verdict === 'pass' || r.record.verdict === 'fail');
+    const tokensOut = scored.map((r) => r.record.stats?.tokensOut).filter((t): t is number => typeof t === 'number');
+    const perTask = new Map<string, number>();
+    for (const r of recs) perTask.set(r.record.task.id, (perTask.get(r.record.task.id) ?? 0) + 1);
 
     rows.push({
       model,
@@ -317,8 +330,10 @@ function rowsFor(records: LoadedRecord[]): Row[] {
       latestDate: recs.map((r) => r.date).sort().at(-1) ?? '',
       records: recs.length,
       costPerTask: costUsd === null ? null : costUsd / recs.length,
-      meanDurationMs: mean(recs.map((r) => r.record.run.durationMs)),
+      costedRuns: costs.filter((c) => c !== null).length,
+      meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
       meanTokensOut: mean(tokensOut),
+      minRunsPerTask: Math.min(...perTask.values()),
     });
   }
 
