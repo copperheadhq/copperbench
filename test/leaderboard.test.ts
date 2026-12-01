@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   aggregate,
+  aggregateOverall,
   buildLeaderboard,
   harnessTable,
   segregate,
@@ -126,6 +127,51 @@ describe('aggregate', () => {
       rec({ model: 'blocked', verdict: 'unscoreable' }),
     ])[task[1].tier];
     expect(rows.map((r) => r.model)).toEqual(['cheap', 'dear', 'loser', 'blocked']);
+  });
+});
+
+describe('aggregateOverall', () => {
+  it('puts every task in one row per model, with cost, time and output tokens per run', () => {
+    const a = rec({ verdict: 'pass', usd: 1 });
+    const b = rec({ verdict: 'fail', usd: 3 });
+    a.record.run.durationMs = 60_000;
+    b.record.run.durationMs = 180_000;
+    a.record.stats = { exitPath: 'done', turnsUsed: 1, maxTurns: 40, tokensIn: 10, tokensOut: 1_000 };
+    b.record.stats = { exitPath: 'done', turnsUsed: 1, maxTurns: 40, tokensIn: 10, tokensOut: 3_000 };
+    const [row] = aggregateOverall([a, b, rec({ runMode: 'gold', model: 'harness:gold' })]);
+    expect(row).toMatchObject({ model: 'model-a', runs: 2, passes: 1, strictPassRate: 0.5, costPerTask: 2, costPerPass: 4, meanDurationMs: 120_000, meanTokensOut: 2_000 });
+  });
+
+  it('describes time and tokens over scoreable runs only, as the score does', () => {
+    const a = rec({ verdict: 'pass' });
+    const cut = rec({ verdict: 'unscoreable' });
+    a.record.run.durationMs = 600_000;
+    cut.record.run.durationMs = 3_000;
+    a.record.stats = { exitPath: 'done', turnsUsed: 9, maxTurns: 40, tokensIn: 10, tokensOut: 9_000 };
+    cut.record.stats = { exitPath: 'provider-error', turnsUsed: 0, maxTurns: 40, tokensIn: 0, tokensOut: 0 };
+    const [row] = aggregateOverall([a, cut]);
+    expect(row?.meanDurationMs).toBe(600_000);
+    expect(row?.meanTokensOut).toBe(9_000);
+  });
+
+  it('counts runs per task from the records, not from the repeat index', () => {
+    // Two days, each starting again at run-1: two runs of the task, not one.
+    const day1 = rec({ verdict: 'pass', date: '2026-12-01', repeat: 1 });
+    const day2 = rec({ verdict: 'pass', date: '2026-12-02', repeat: 1 });
+    expect(aggregateOverall([day1, day2])[0]?.minRunsPerTask).toBe(2);
+    expect(aggregateOverall([day1])[0]?.minRunsPerTask).toBe(1);
+  });
+
+  it('counts the costed runs, so a partly costed row is told apart from an uncosted one', () => {
+    const [row] = aggregateOverall([rec({ usd: 1 }), rec({ usd: null })]);
+    expect(row?.costUsd).toBeNull();
+    expect(row?.costedRuns).toBe(1);
+  });
+
+  it('leaves output tokens unknown when no run recorded them, rather than zero', () => {
+    const [row] = aggregateOverall([rec({ verdict: 'pass' })]);
+    expect(row?.meanTokensOut).toBeNull();
+    expect(row?.costPerTask).toBeNull();
   });
 });
 
