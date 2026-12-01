@@ -13,7 +13,7 @@ Whether the model can route a switching regulator's three sensitive nets as its 
 
 The guidance is the TPS5430 datasheet's layout section (TI SLVS632L rev L, §7.4.1): keep the switch-node conductor small, keep the boot capacitor's conductors short, and keep VSENSE away from PH. The board's own record adds a requirement the datasheet does not state, the 3 A the power path must carry. Placement is a separate task, [do-tps5430-place-power-stage](../do-tps5430-place-power-stage/). Here the placement is the reference's and may not change.
 
-**copperhead 0.13.0 has no routing tool.** A model routes by writing `(segment …)` forms into the board file through `edit_file`, working out pad coordinates from the footprints itself. Expect low pass rates. This task is the baseline a routing capability would be measured against; a low score is not a verdict on what routing tools can do.
+**copperhead 0.14.0 has no routing tool.** A model routes by writing `(segment …)` forms into the board file through `edit_file`, working out pad coordinates from the footprints itself. Expect low pass rates. This task is the baseline a routing capability would be measured against; a low score is not a verdict on what routing tools can do.
 
 ## The starting state
 

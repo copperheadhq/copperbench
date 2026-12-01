@@ -1,6 +1,6 @@
 {
-  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. Each entry is keyed by the model id the runner passes to copperhead and names the endpoint whose prices it carries. Azure prices come from the public Azure Retail Prices API (prices.azure.com) for the Global Standard deployment type, which is priced the same in every region. Input above longContext.aboveTokens in one turn is priced at the longContext rates. Azure's pricing page does not state that threshold for GPT-5.6 or GPT-6; 272,000 is GPT-5.4's published boundary, assumed here and marked so. copperhead 0.13.0 does not report how much input its provider served from the prompt cache, so a run under it is costed with every input token at the uncached rate: an upper bound. A copperhead that reports cachedTokensIn and cacheWriteTokensIn (copperhead#536) makes the figure exact.",
-  "tableVersion": "1.0.0",
+  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. Each entry is keyed by the model id the runner passes to copperhead and names the endpoint whose prices it carries. Azure prices come from the public Azure Retail Prices API (prices.azure.com) for the Global Standard deployment type, which is priced the same in every region. Input above longContext.aboveTokens in one turn is priced at the longContext rates. Azure's pricing page does not state that threshold for GPT-5.6 or GPT-6; 272,000 is GPT-5.4's published boundary, assumed here and marked so. copperhead 0.14.0 reports, per turn, how much input its provider served from the prompt cache and how much it wrote to it (copperhead#536), so a run under it is costed exactly; a record made under 0.13.0, which reported neither, carries an upper bound and says so. `api` names the OpenAI API the endpoint is reached over (`chat` when absent); the runner passes it to copperhead as COPPERHEAD_COMPAT_API.",
+  "tableVersion": "1.1.0",
   "effectiveDate": "2026-12-01",
   "currency": "USD",
   "unit": "per-1M-tokens",
@@ -38,6 +38,7 @@
         ".cognitiveservices.azure.com"
       ],
       "modelVersion": "2026-09-03",
+      "api": "responses",
       "input": 10.0,
       "output": 50.0,
       "cacheRead": 1.0,

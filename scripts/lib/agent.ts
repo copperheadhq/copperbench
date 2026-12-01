@@ -54,6 +54,22 @@ export interface PriceEntry {
   longContext?: { aboveTokens: number; input: number; output: number; cacheRead?: number | null; cacheWrite?: number | null };
   /** Hostname suffixes the prices hold for; a compat run on any other host is refused. */
   hostSuffixes?: string[];
+  /**
+   * The OpenAI API the compat endpoint is reached over: `chat` (Chat
+   * Completions, the default) or `responses`. Part of the endpoint the entry
+   * names: some reasoning models take function tools only on `responses`.
+   */
+  api?: 'chat' | 'responses';
+}
+
+/**
+ * The environment a compat run's copperhead gets: the endpoint, the name of
+ * the key's variable, and the API, each set explicitly. The API comes from the
+ * price entry, so an exported COPPERHEAD_COMPAT_API cannot change what a
+ * recorded run measured.
+ */
+export function compatEnv(base: NodeJS.ProcessEnv, baseURL: string, keyEnv: string, price: PriceEntry | undefined): NodeJS.ProcessEnv {
+  return { ...base, COPPERHEAD_BASE_URL: baseURL, COPPERHEAD_API_KEY_ENV: keyEnv, COPPERHEAD_COMPAT_API: price?.api ?? 'chat' };
 }
 
 /** Whether a base URL's host is one the price entry was read for. */

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { costOfRun, loadPricing, priceCoversHost, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
+import { compatEnv, costOfRun, loadPricing, priceCoversHost, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
 import { REPO } from './helpers.ts';
 
 const SOL: PriceEntry = {
@@ -89,6 +89,25 @@ describe('the cost of a run', () => {
   it('prices written tokens as input where the endpoint has no cache-write rate', () => {
     const mini: PriceEntry = { segment: 'api-cheap', pinning: 'strong', input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: null };
     expect(costOfRun({ perTurn: [{ turn: 1, in: 1_000_000, out: 0, cached: 0, written: 1_000_000 }] }, mini)).toMatchObject({ usd: 0.75, exact: true });
+  });
+});
+
+describe('the API a compat run speaks', () => {
+  it('comes from the price entry, never from the environment the runner was started in', () => {
+    const table = loadPricing(REPO);
+    const astra = priceOf(table, 'compat:gpt-6-astra');
+    const sol = priceOf(table, 'compat:gpt-5.6-sol');
+    expect(astra?.api).toBe('responses');
+    expect(sol?.api).toBeUndefined();
+    const exported = { COPPERHEAD_COMPAT_API: 'responses', PATH: '/bin' };
+    const base = 'https://copperhead.openai.azure.com/openai/v1';
+    expect(compatEnv(exported, base, 'AZURE_OPENAI_API_KEY', sol)).toMatchObject({
+      COPPERHEAD_BASE_URL: base,
+      COPPERHEAD_API_KEY_ENV: 'AZURE_OPENAI_API_KEY',
+      COPPERHEAD_COMPAT_API: 'chat',
+      PATH: '/bin',
+    });
+    expect(compatEnv({}, base, 'AZURE_OPENAI_API_KEY', astra).COPPERHEAD_COMPAT_API).toBe('responses');
   });
 });
 

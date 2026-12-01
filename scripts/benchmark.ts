@@ -32,6 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  compatEnv,
   costOfRun,
   priceCoversHost,
   killActiveRuns,
@@ -331,7 +332,7 @@ async function main(argv: string[]): Promise<number> {
         console.error(`${route.id} needs its key in the environment variable ${keyEnv}, which is not set.`);
         return 2;
       }
-      childEnv = { ...process.env, COPPERHEAD_BASE_URL: baseURL, COPPERHEAD_API_KEY_ENV: keyEnv };
+      childEnv = compatEnv(process.env, baseURL, keyEnv, price);
     }
   }
 
@@ -543,6 +544,7 @@ async function runAgentOnce(o: {
           providerRuntime: providerRuntime(REPO, route.provider),
           // Local evidence only, never in the record: which endpoint answered.
           endpointHost: o.env?.['COPPERHEAD_BASE_URL'] ? new URL(o.env['COPPERHEAD_BASE_URL']).hostname : null,
+          compatApi: o.env?.['COPPERHEAD_BASE_URL'] ? (o.env['COPPERHEAD_COMPAT_API'] ?? null) : null,
           maxTurns,
           wallClockSec: caps.wallClockSec,
           exitCode: run.exitCode,
