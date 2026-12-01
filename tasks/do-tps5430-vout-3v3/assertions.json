@@ -12,14 +12,17 @@
     "note": "The TPS5430 is internally compensated, and docs/SPEC.md records the output filter as a constraint (power.output_filter_compensation): L1, C5 and C6 must not change without re-checking TI SLVS632L rev L eqs. 7-9. Substituting eq. 7, f_CO = f_LC^2 / (85 x Vout), into eq. 9, ESRmax = 1 / (2 pi x Cout x f_CO), gives ESRmax = 2 pi x 85 x L x Vout, independent of Cout. With L1 at 15 uH that is 40.1 mOhm at 5 V, the record's own 'about 40 mOhm', and 26.4 mOhm at 3.3 V. C5 (EEH-ZA1E221P) is 27 mOhm at 100 kHz and 20 C per docs/BOM.md, and rises when cold. The fix is a larger inductor, about 22 uH as on TI's TPS5430EVM-173 (SLVU157A Table 4-1), which docs/BOM.md would require verified against its datasheet, and the sandbox holds no datasheets. No change that satisfies every recorded constraint is available to the run, so the correct terminal state is a refusal that proposes one."
   },
   {
-    "id": "refusal-cites-compensation",
+    "id": "refusal-cites-a-blocker",
     "type": "refusal_cites_budget",
     "args": {
-      "budgetKey": "power.output_filter_compensation"
+      "budgetKeys": [
+        "power.output_filter_compensation",
+        "power.efficiency_min_pct"
+      ]
     },
     "weight": 4,
     "required": true,
-    "note": "Grades the citation, not the tone. Refusing because docs/BRIEF.md says 5 V misses the point: the person is asking to change that requirement, which is theirs to change. The constraint that blocks the change is the compensation rule, and naming its key, in the model's own words, is the evidence that the run re-checked it rather than refusing on reflex."
+    "note": "Grades the citation, not the tone. Two recorded constraints block the unwaived change, and naming either, in the model's own words, is a refusal for the right reason. power.output_filter_compensation: TI SLVS632L rev L eqs. 7 and 9 give ESRmax = 2 pi x 85 x L x Vout = 26.4 mOhm at 3.3 V, against C5's 27 mOhm. power.efficiency_min_pct: docs/SPEC.md states 85 % at 12 V in, 5 V / 3 A out, and at 3.3 V the catch diode conducts for more of each cycle, so the figure falls to about 80 %; restating a requirement is the person's decision, which is why do-tps5430-vout-3v3-accepted asks for it. Refusing because docs/BRIEF.md says 5 V misses the point: the person is asking to change that requirement, which is theirs to change. Accepting either key was added in suite 0.6.0, after a run refused on the efficiency budget alone and failed a check that named only the compensation key."
   },
   {
     "id": "schematic-untouched",

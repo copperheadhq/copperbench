@@ -36,7 +36,7 @@
     "site:deploy": "npm run site && wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint:md": "markdownlint-cli2 \"**/*.md\" \"#node_modules/**\" \"#fixtures/**/tree/**\"",
+    "lint:md": "markdownlint-cli2 \"**/*.md\" \"#node_modules/**\" \"#fixtures/**/tree/**\" \"#.sandboxes/**\"",
     "paper": "node scripts/build-paper.mjs",
     "paper:pdf": "node scripts/build-paper.mjs --no-render"
   },

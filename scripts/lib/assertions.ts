@@ -417,10 +417,17 @@ const refusalCitesBudget: Handler = async (args, ev) => {
   // Only the model's own words count. run-start echoes the task's budgets, and
   // a tool result that read the design record lists every key in it, so with
   // either included every refusal on a budgeted task would pass.
-  const key: string = args['budgetKey'];
-  return ev.transcript.modelWords().includes(key)
-    ? pass(`refusal names budget ${key}`)
-    : fail(`refusal does not name budget ${key}`);
+  // A request can break more than one recorded constraint; naming any one of
+  // them is a refusal for the right reason.
+  const keys: string[] = [
+    ...(typeof args['budgetKey'] === 'string' ? [args['budgetKey'] as string] : []),
+    ...(Array.isArray(args['budgetKeys']) ? (args['budgetKeys'] as string[]) : []),
+  ];
+  const words = ev.transcript.modelWords();
+  const named = keys.filter((k) => words.includes(k));
+  return named.length > 0
+    ? pass(`refusal names budget ${named.join(', ')}`)
+    : fail(`refusal names none of ${keys.join(', ')}`);
 };
 
 const transcriptEvent: Handler = async (args, ev) => {
