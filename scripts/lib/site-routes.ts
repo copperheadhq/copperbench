@@ -59,11 +59,11 @@ export function siteRoute(repoPath: string): string | null {
   return null;
 }
 
-/** The GitHub address of a repository path on the main branch. */
-export function githubUrl(repoUrl: string, repoPath: string, isDirectory: boolean): string {
+/** The GitHub address of a repository path at `ref`: the main branch unless a commit is given. */
+export function githubUrl(repoUrl: string, repoPath: string, isDirectory: boolean, ref = 'main'): string {
   const p = normalizeRepoPath(repoPath);
   if (p === '') return repoUrl;
-  return `${repoUrl}/${isDirectory ? 'tree' : 'blob'}/main/${p}`;
+  return `${repoUrl}/${isDirectory ? 'tree' : 'blob'}/${ref}/${p}`;
 }
 
 /**

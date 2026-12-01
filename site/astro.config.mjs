@@ -3,8 +3,9 @@
 // repository's own markdown (STANDARD.md, FIXTURES.md, the task and fixture
 // READMEs) is rendered through a content collection (src/content.config.ts).
 // The paper is not rendered: its links point at the built PDF, see
-// src/lib/facts.ts. Nothing runs in the browser except the tier tabs,
-// the route filter and the narrow-screen menu.
+// src/lib/facts.ts. The site's own browser code is the tier tabs, the
+// route filter and the narrow-screen menu; the one third-party script is the
+// Google tag in src/layouts/Base.astro.
 //
 // Asset URLs are relative on purpose, so the same build serves at the root of
 // a custom domain and under a project path without a `base`. The site's

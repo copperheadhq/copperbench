@@ -5,7 +5,7 @@
 // here beyond formatting.
 import { TIERS, type Row, type Segment, type Tier } from '../../../scripts/lib/leaderboard.ts';
 import Icon from './Icon.astro';
-import { capitalize, facts, plural } from '../lib/facts';
+import { capitalize, facts, modelSlug, plural } from '../lib/facts';
 import { to } from '../lib/links';
 
 const at = Astro.url.pathname;
@@ -34,13 +34,15 @@ const SEGMENT_LABEL: Record<Segment, string> = {
   'saved-login': 'Saved login',
 };
 const segmentLabel = (s: Segment | null) => (s === null ? 'not recorded' : SEGMENT_LABEL[s]);
-const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate * 100).toFixed(1);
+// A row's records live under results/<date>/<slug>/..., one page per slug.
+const slugOf = new Map(facts.records.map((x) => [x.model, modelSlug(x.relPath)]));
+const barWidth =(r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate * 100).toFixed(1);
 ---
 
 <section class="section" id="leaderboard">
   <div class="tabs" role="tablist" aria-label="Tier">
     {TIERS.map((t, i) => (
-      <button class="tab" role="tab" id={`tab-${t}`} aria-controls={`panel-${t}`} aria-selected={i === 0 ? 'true' : 'false'}>
+      <button class="tab" type="button" role="tab" id={`tab-${t}`} aria-controls={`panel-${t}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>
         {capitalize(t)}<span class="count num">{lb.tiers[t].length}</span>
       </button>
     ))}
@@ -51,9 +53,9 @@ const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate *
       <div class="leaderboard-head">
         <p>
           Strict pass rate and cost per passing task for each model on the <b>{t}</b> tier ({plural(tierCount(t), 'task')}).
-          The table is built from <a href={to(at, 'results')}>the result records</a> on every deploy. A record is included when its suite version, task manifest hash,
-          fixture hash and <code>kicad-cli</code> major version match the checked-out suite. Records that don't match are listed
-          further down under "Not comparable" and are left out of these figures.
+          The table is built from <a href={to(at, 'results')}>the result records</a> on every deploy. A record is included when its schema
+          and suite versions, task manifest hash, fixture hash and <code>kicad-cli</code> major version match the checked-out suite and its
+          run skipped no setup command. Records that don't are listed further down under "Not comparable" and are left out of these figures.
         </p>
         <div class="filters">
           <label><input type="checkbox" data-filter="costed"><span>Costed routes only</span></label>
@@ -81,13 +83,18 @@ const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate *
               <tr>
                 <td class="empty" colspan="10">
                   No model has been run on the {t} tier yet.{' '}
-                  {lb.snapshot.harnessRecords > 0
-                    ? <>The {plural(lb.snapshot.harnessRecords, 'harness record')} <a href="#discrimination">below</a> show that the tasks tell a no-op apart from a correct edit.</>
+                  {lb.harness.length > 0
+                    ? <>The <a href="#discrimination">discrimination check</a> below shows whether each task tells a no-op apart from a correct edit.</>
                     : 'The first results will appear once agent mode is implemented.'}
                 </td>
               </tr>
             ) : (
-              lb.tiers[t].map((r, rank) => (
+              [
+                // First rather than last, so it is never :last-child and the last real row keeps its borderless bottom.
+                <tr class="filtered-empty" hidden>
+                  <td class="empty" colspan="10">No costed route has been run on the {t} tier yet. Clear the filter to see the uncosted ones.</td>
+                </tr>,
+              ].concat(lb.tiers[t].map((r, rank) => (
                 <tr data-segment={r.segment ?? ''} data-costed={isCosted(r.segment) ? 'true' : 'false'}>
                   <td class="rank num">{rank + 1}</td>
                   <td>
@@ -113,11 +120,11 @@ const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate *
                   <td class="right secondary num">{usd(r.costPerPass)}</td>
                   <td class="right secondary num">{r.passes}/{r.passes + r.fails}{r.unscoreable > 0 && <span class="muted"> +{r.unscoreable}</span>}</td>
                   <td class="right secondary num">{r.repeats}</td>
-                  <td class="center"><a class="records" href={to(at, 'results')} title={plural(r.records, 'record')}><Icon name="arrow" /></a></td>
+                  <td class="center"><a class="records" href={to(at, slugOf.has(r.model) ? `results/models/${slugOf.get(r.model)}` : 'results')} title={plural(r.records, 'record')} aria-label={`${plural(r.records, 'record')} for ${r.model}`}><Icon name="arrow" /></a></td>
                   <td class="mono muted">{r.copperheadVersions.join(', ')}</td>
                   <td class="num muted">{r.latestDate}</td>
                 </tr>
-              ))
+              )))
             )}
           </tbody>
         </table>
@@ -127,7 +134,7 @@ const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate *
 
   <div class="notes">
     <p>
-      Two numbers are reported per model. <b>Strict pass rate</b> is the fraction of scoreable runs in which every required assertion passed.
+      Two numbers are reported per model. <b>Strict pass rate</b> is the fraction of scoreable runs in which every required assertion passed.{' '}
       <b>Cost per passing task</b> is the model's total spend in USD divided by its number of passes. A run is unscoreable when a required
       assertion couldn't be evaluated at all (ERC with no <code>kicad-cli</code> installed, for example); those runs are excluded from the rate
       and shown after the plus sign in the Passes column.
@@ -158,17 +165,39 @@ const barWidth = (r: Row) => (r.strictPassRate === null ? 0 : r.strictPassRate *
 <script>
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   const panels = Array.from(document.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => {
-      for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
-      for (const p of panels) p.hidden = p.id !== tab.getAttribute('aria-controls');
+  // The ARIA tabs pattern: one tab in the tab order, arrow keys and Home/End move between them.
+  const select = (tab: HTMLButtonElement, focus: boolean) => {
+    for (const t of tabs) {
+      t.setAttribute('aria-selected', String(t === tab));
+      t.tabIndex = t === tab ? 0 : -1;
+    }
+    for (const p of panels) p.hidden = p.id !== tab.getAttribute('aria-controls');
+    if (focus) tab.focus();
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => select(tab, false));
+    tab.addEventListener('keydown', (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      select(tabs[(to + tabs.length) % tabs.length]!, true);
     });
-  }
-  // Which routes are costed is decided once, in the frontmatter, and carried on each row.
+  });
+  // Which routes are costed is decided once, in the frontmatter, and carried
+  // on each row. Ranks are renumbered over the rows left showing, and a panel
+  // the filter empties says so rather than showing a bare header.
   for (const box of document.querySelectorAll<HTMLInputElement>('[data-filter="costed"]')) {
     box.addEventListener('change', () => {
-      const rows = box.closest('.panel')?.querySelectorAll<HTMLTableRowElement>('tbody tr[data-costed]') ?? [];
-      for (const row of rows) row.hidden = box.checked && row.dataset.costed !== 'true';
+      const panel = box.closest('.panel');
+      const rows = Array.from(panel?.querySelectorAll<HTMLTableRowElement>('tbody tr[data-costed]') ?? []);
+      let rank = 0;
+      for (const row of rows) {
+        row.hidden = box.checked && row.dataset.costed !== 'true';
+        const cell = row.querySelector<HTMLElement>('td.rank');
+        if (!row.hidden && cell) cell.textContent = String(++rank);
+      }
+      const empty = panel?.querySelector<HTMLTableRowElement>('tr.filtered-empty');
+      if (empty) empty.hidden = rows.length === 0 || rank > 0;
     });
   }
 </script>

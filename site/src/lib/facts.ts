@@ -22,8 +22,14 @@ export function capitalize(s: string): string {
   return s.length === 0 ? s : `${s[0]?.toUpperCase()}${s.slice(1)}`;
 }
 
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
+/** `n word`, with `many` (default: `word` + "s") when n is not 1; irregular plurals such as entry/entries pass `many`. */
+export function plural(n: number, word: string, many = `${word}s`): string {
+  return `${n} ${n === 1 ? word : many}`;
+}
+
+/** The directory a record's model is filed under in results/, i.e. the second segment of its relPath. */
+export function modelSlug(relPath: string): string {
+  return relPath.split('/')[1] ?? '';
 }
 
 /** Assertion or run outcome as the class suffix the stylesheet keys on. */

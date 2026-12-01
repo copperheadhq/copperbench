@@ -33,3 +33,13 @@ export function onSite(repoPath: string): boolean {
 export function github(repoPath: string): string {
   return githubUrl(facts.repoUrl, repoPath, isDirectory(repoPath));
 }
+
+/**
+ * The GitHub address of a repository path at the commit this build was made
+ * from, for a note that says the page is that file at that commit. A preview
+ * built from a branch would otherwise point at main, which may say something
+ * else. Outside git there is no commit to name, so it falls back to main.
+ */
+export function githubAtBuild(repoPath: string): string {
+  return githubUrl(facts.repoUrl, repoPath, isDirectory(repoPath), facts.commit ?? 'main');
+}

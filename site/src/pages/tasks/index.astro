@@ -17,7 +17,7 @@ const cell = (taskId: string, mode: string) => harness.get(taskId)?.modes[mode];
 >
   <h1>Tasks</h1>
   <p class="section-lead">
-    A task is a manifest that names a fixture and a request, plus a list of assertions drawn from the vocabulary in
+    A task is a manifest that names a fixture and a request, plus a list of assertions drawn from the vocabulary in{' '}
     <a href={to(at, 'standard#6-the-assertion-vocabulary')}>section 6 of the standard</a>. The runner has no task-specific code; everything
     it needs is in those two files. Before a task is used it is run twice without a model, once making no changes (which has to fail)
     and once with the reference solution (which has to pass). The latest result of each run is in the last two columns.
@@ -50,7 +50,7 @@ const cell = (taskId: string, mode: string) => harness.get(taskId)?.modes[mode];
   </div>
   <p class="section-lead" style="margin-top: 1.5rem;">
     Each task page has the README, the manifest, the full assertion list with a note on what each check is for, and every result
-    record for that task.
+    record for that task.{' '}
     <a href={to(at, 'standard#15-adding-a-task')}>Adding a task <Icon name="arrow" /></a>
   </p>
 </Page>

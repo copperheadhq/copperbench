@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
 
-// Served in place at whatever address missed, so the link is absolute; the
-// layout does the same for its assets.
-const home = (Astro.site as URL).href;
+// Served in place at whatever address missed, so the link is root-relative
+// (any base path in the configured site kept, no origin); the layout does the
+// same for its assets.
+const home = (Astro.site as URL).pathname;
 ---
 
 <Base title="Not found" description="There is no page at this address." noindex>

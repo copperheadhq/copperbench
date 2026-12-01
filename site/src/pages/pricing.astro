@@ -10,6 +10,10 @@ import { github, to } from '../lib/links';
 const at = Astro.url.pathname;
 const p = facts.pricing;
 const price = (x: number | null) => (x === null ? 'unset' : `$${x}`);
+// The file's $comment is a note to whoever edits it, not copy for this page;
+// the one thing a reader needs from it, that the prices are not set, is
+// derived from the prices themselves.
+const unpriced = p.models.every((m) => m.input === null && m.output === null);
 ---
 
 <Page
@@ -19,12 +23,18 @@ const price = (x: number | null) => (x === null ? 'unset' : `$${x}`);
 >
   <h1>Pricing table</h1>
   <p class="section-lead">
-    Cost per passing task is computed from token counts and this table, as described in
+    Cost per passing task is computed from token counts and this table, as described in{' '}
     <a href={to(at, 'standard#10-cost-accounting')}>section 10 of the standard</a>. Each record stores the USD figure it computed and
     the table version it used, so a later edit to this file doesn't change any published result. Routes that don't have a meaningful
     per-token price are recorded with a null cost and shown in a separate table rather than alongside the costed ones.
   </p>
-  {p.comment && <p class="callout">{p.comment}</p>}
+  {unpriced && (
+    <p class="callout">
+      No prices are set yet: this table is a placeholder, version <code>{p.tableVersion}</code>, to be filled in from each provider's
+      pricing page before the first published model run. Until then every run reports a null cost, and no cost per passing task is
+      shown.
+    </p>
+  )}
 
   <section class="section" id="table">
     <div class="table-card">
@@ -41,7 +51,7 @@ const price = (x: number | null) => (x === null ? 'unset' : `$${x}`);
 
   <section class="section" id="models">
     <h2 class="section-title">Costed routes</h2>
-    <p class="section-lead">{plural(p.models.length, 'entry')}. A null price means the price isn't known, not that it's free. A run on such an entry reports a null cost.</p>
+    <p class="section-lead">{plural(p.models.length, 'entry', 'entries')}. A null price means the price isn't known, not that it's free. A run on such an entry reports a null cost.</p>
     <div class="table-card">
       <table class="table">
         <thead><tr><th>Model</th><th>Segment</th><th>Pinning</th><th class="right">Input</th><th class="right">Output</th><th class="right">Cache read</th><th class="right">Cache write</th></tr></thead>

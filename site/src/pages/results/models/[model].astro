@@ -1,0 +1,45 @@
+---
+// Every record one model wrote, across tasks and dates: where a leaderboard
+// row's records link lands. Keyed by the directory the records are filed
+// under in results/<date>/<model>/, so the address matches the files.
+import type { RecordFact } from '../../../../../scripts/lib/site-facts.ts';
+import Page from '../../../layouts/Page.astro';
+import RecordsTable from '../../../components/RecordsTable.astro';
+import { facts, modelSlug, plural } from '../../../lib/facts';
+import { to } from '../../../lib/links';
+
+export function getStaticPaths() {
+  const bySlug = new Map<string, RecordFact[]>();
+  for (const r of facts.records) {
+    const slug = modelSlug(r.relPath);
+    bySlug.set(slug, [...(bySlug.get(slug) ?? []), r]);
+  }
+  return [...bySlug].map(([model, records]) => ({ params: { model }, props: { records } }));
+}
+
+interface Props {
+  records: RecordFact[];
+}
+const { records } = Astro.props;
+const at = Astro.url.pathname;
+const names = [...new Set(records.map((r) => r.model))];
+const name = names.join(', ');
+const comparable = records.filter((r) => r.comparable).length;
+const harness = records.every((r) => r.runMode !== 'agent');
+---
+
+<Page
+  title={name}
+  description={`Every copperbench result record for ${name}: ${plural(records.length, 'record')}, ${comparable} comparable with the suite as checked out.`}
+  kicker={harness ? 'Result records · harness' : 'Result records · model'}
+>
+  <h1 class="mono record-title">{name}</h1>
+  <p class="section-lead">
+    {plural(records.length, 'record')}, {comparable} comparable with the suite as checked out.{' '}
+    {harness
+      ? 'These are the suite’s own checks, run without a model, so they never appear as a leaderboard row.'
+      : 'The comparable ones are the runs its leaderboard rows are computed from.'}{' '}
+    <a href={to(at, 'results')}>All result records</a>.
+  </p>
+  <RecordsTable records={records} />
+</Page>

@@ -21,9 +21,11 @@ const canonical = noindex ? undefined : absolute(route);
 // Asset URLs are relative to the page, so a nested page climbs back to the
 // root the same way its links do. The not-found page is the exception: the
 // asset router serves it in place at whatever address missed (wrangler.jsonc,
-// not_found_handling), so it cannot know its depth and links absolutely.
+// not_found_handling), so it cannot know its depth and links from the root.
+// Root-relative rather than absolute, so a preview on its own hostname (or a
+// local preview) styles its 404 from its own build, not from production.
 const floating = route === '404';
-const asset = (p: string): string => (floating ? absolute(p) : to(Astro.url.pathname, p));
+const asset = (p: string): string => (floating ? new URL(p, site).pathname : to(Astro.url.pathname, p));
 
 // One image, rendered by site/og.mjs at the size the tags state.
 const image = absolute('og.png');
