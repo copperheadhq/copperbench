@@ -39,8 +39,18 @@ export const INFRASTRUCTURE_EXITS: ReadonlySet<string> = new Set(['provider-erro
  * window. Another model on the same task would carry on, so the run is a
  * `fail` of category `context-exhausted`, not `unscoreable` (D30).
  */
-const CONTEXT_OVERFLOW =
-  /input tokens exceed the configured limit|context[_ ]length[_ ]exceeded|maximum context length|exceeds? the (model'?s )?context window|prompt is too long/i;
+const CONTEXT_OVERFLOW = new RegExp(
+  [
+    'input tokens exceed the configured limit', // Azure OpenAI
+    'context[_ ]length[_ ]exceeded', // OpenAI error code
+    'maximum context length', // OpenAI message
+    'exceeds? the (model\'?s )?context window',
+    'prompt is too long', // Anthropic
+    'exceed context limit', // Anthropic: "input length and `max_tokens` exceed context limit"
+    'exceeds the maximum number of tokens allowed', // Vertex AI
+  ].join('|'),
+  'i',
+);
 
 /** Whether a run-failed reason says the conversation outgrew the model's context window. */
 export function isContextOverflow(reason: string | undefined): boolean {

@@ -226,7 +226,15 @@ describe('scoring an agent run', () => {
       'provider-error',
     );
     expect(overflow).toMatchObject({ verdict: 'fail', failureCategory: 'context-exhausted' });
-    expect(scoreRun(failing, failedWith('provider error: 400 This model\'s maximum context length is 128000 tokens.'), 'provider-error').verdict).toBe('fail');
+    // Every route the runner supports words it differently.
+    for (const reason of [
+      "provider error: 400 This model's maximum context length is 128000 tokens.",
+      'provider error: 400 prompt is too long: 1048612 tokens > 1000000 maximum',
+      'provider error: 400 input length and `max_tokens` exceed context limit: 990000 + 64000 > 1000000',
+      'provider error: 400 The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).',
+    ]) {
+      expect(scoreRun(failing, failedWith(reason), 'provider-error'), reason).toMatchObject({ verdict: 'fail', failureCategory: 'context-exhausted' });
+    }
     // Any other provider failure is still the provider's.
     for (const reason of ['provider error: 429 rate limited', "provider error: Cannot read properties of undefined (reading 'tool_calls')"]) {
       expect(scoreRun(failing, failedWith(reason), 'provider-error')).toMatchObject({ verdict: 'unscoreable', failureCategory: undefined });

@@ -314,7 +314,7 @@ Mixing weakly pinned, uncosted routes into a shared USD column would be the most
 
 ## 11. Failure taxonomy and the improvement loop
 
-Every failed run is classified into exactly one category, derived deterministically from the `run-end` exit path, the first failed required assertion, and the dominant tool-error category in the transcript. No LLM participates.
+Every failed run is classified into exactly one category, derived deterministically from the `run-end` exit path, the first failed required assertion, the dominant tool-error category in the transcript, and, for `context-exhausted` only, the reason of the transcript's `run-failed` event, matched against a fixed list of the providers' context-window messages. No LLM participates.
 
 | Category | Meaning |
 | --- | --- |
