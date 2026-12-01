@@ -73,21 +73,21 @@ const singleRun = views.some((v) => v.rows.some((r) => r.minRunsPerTask === 1));
                 <tr>
                   <td class="rank num">{rank + 1}</td>
                   <td>
-                    <span class="model">{r.model}</span>
+                    <span class="model">{r.model.split(':').map((part, i, all) => <><span class={i < all.length - 1 ? 'seg prefix' : 'seg'}>{part}{i < all.length - 1 && ':'}</span>{i < all.length - 1 && <wbr />}</>)}</span>
                     <span class="model-route">{route(r.segment)}{r.minRunsPerTask === 1 && <span class="single" title="At least one task has a single run: a first look, not a result"> · single run</span>}</span>
                   </td>
-                  <td class="right">
+                  <td class="right score" data-label="Score (%)">
                     <span class="meter">
                       <span class="value num">{pct(r.strictPassRate)}</span>
                       <span class="track"><span class="fill" style={`width: ${r.strictPassRate === null ? 0 : (r.strictPassRate * 100).toFixed(1)}%`}></span></span>
                     </span>
                   </td>
-                  <td class="right num secondary" title={r.unscoreable > 0 ? `${plural(r.unscoreable, 'run')} could not be scored` : undefined}>
+                  <td class="right num secondary" data-label="Passed" title={r.unscoreable > 0 ? `${plural(r.unscoreable, 'run')} could not be scored` : undefined}>
                     {r.passes}/{r.passes + r.fails}{r.unscoreable > 0 && <span class="muted"> +{r.unscoreable}</span>}
                   </td>
-                  <td class="right num secondary" title={costTitle(r)}>{usd(r.costPerPass)}</td>
-                  <td class="right num secondary">{duration(r.meanDurationMs)}</td>
-                  <td class="right num secondary">{tokens(r.meanTokensOut)}</td>
+                  <td class="right num secondary" data-label="Cost / pass" title={costTitle(r)}>{usd(r.costPerPass)}</td>
+                  <td class="right num secondary" data-label="Time / run">{duration(r.meanDurationMs)}</td>
+                  <td class="right num secondary" data-label="Tokens / run">{tokens(r.meanTokensOut)}</td>
                 </tr>
               ))
             )}

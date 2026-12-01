@@ -58,7 +58,7 @@ const rawPath = `results/${r.relPath}`;
   description={`copperbench result record ${r.relPath}: ${rec.run.model} on ${rec.task.id}, verdict ${rec.verdict}.`}
   kicker={`Result record · ${r.runMode} run · ${r.comparable ? 'comparable' : 'not comparable'}`}
 >
-  <h1 class="mono record-title">{r.relPath}</h1>
+  <h1 class="mono record-title">{r.relPath.split('/').map((part, i, all) => <><span class="seg">{part}{i < all.length - 1 && '/'}</span>{i < all.length - 1 && <wbr />}</>)}</h1>
   <p class="section-lead">
     <a href={to(at, `tasks/${rec.task.id}`)}>{rec.task.id}</a> run by <b>{r.model}</b>, repeat {rec.run.repeat}. Verdict
     <span class={verdictClass(rec.verdict)}>{rec.verdict}</span>.
@@ -108,7 +108,7 @@ const rawPath = `results/${r.relPath}`;
         <tbody>
           {rec.assertions.map((a) => (
             <tr>
-              <td class="mono">{a.id}</td>
+              <td class="mono id">{a.id}</td>
               <td class="mono secondary">{a.type}</td>
               <td class="secondary">{a.required ? 'yes' : 'no'}</td>
               <td class="right secondary num">{a.weight}</td>
@@ -134,7 +134,7 @@ const rawPath = `results/${r.relPath}`;
         <tbody>
           {stamps.map((s) => (
             <tr>
-              <td class="mono">{s.name}</td>
+              <td class="mono id">{s.name}</td>
               <td class="mono secondary">{s.recorded}</td>
               <td class="mono muted">{s.expected ?? 'not compared'}</td>
               <td>{s.match === null ? <span class="muted">n/a</span> : <span class={`verdict verdict-${s.match ? 'pass' : 'fail'}`}>{s.match ? 'yes' : 'no'}</span>}</td>
