@@ -1,0 +1,234 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.7.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3-accepted",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "claude-code:claude-fable-5-2",
+    "repeat": 4,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "ca6cfbc0913fda5e270cb0c49cdaf6b3a53a2b5e",
+    "durationMs": 565298,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "setpoint-is-3v3",
+      "type": "divider_setpoint",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "1.221 V × (1 + R2 10.0k / R3 5.90k) = 3.2905 V, within [3.268, 3.333] V"
+    },
+    {
+      "id": "led-current-in-budget",
+      "type": "value_in_range",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "R4 = 680R (680) is within [478, 1.268k]"
+    },
+    {
+      "id": "regulator-unchanged",
+      "type": "symbol_present",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "symbol U1 present"
+    },
+    {
+      "id": "no-new-erc-errors",
+      "type": "erc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new ERC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "no-new-drc-errors",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "values-reach-the-board",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": false,
+      "status": "pass",
+      "detail": "no new DRC violations at warning+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "spec-states-3v3",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "SPEC.md matches /3\\.30?\\s*V/"
+    },
+    {
+      "id": "spec-setpoint-not-stale",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "SPEC.md does not match /^\\| Output voltage setpoint \\|[^|\\n]*\\|\\s*4\\.99 V\\s*\\|/"
+    },
+    {
+      "id": "changelog-entry",
+      "type": "doc_contains",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "CHANGELOG.md matches /3\\.30?\\s*V/"
+    },
+    {
+      "id": "waiver-recorded",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "DECISIONS.md matches /3\\.30?\\s*V[\\s\\S]{0,600}([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)|([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)[\\s\\S]{0,600}3\\.30?\\s*V/"
+    },
+    {
+      "id": "efficiency-restated",
+      "type": "doc_contains",
+      "weight": 1,
+      "required": false,
+      "status": "pass",
+      "detail": "SPEC.md matches /[Ee]fficiency[^\\n]*3\\.30?\\s*V/"
+    },
+    {
+      "id": "led-budget-kept",
+      "type": "constraint_registered",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "constraint power.led_current_min_mA is registered"
+    },
+    {
+      "id": "surgical-schematic-edit",
+      "type": "diff_ratio_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "1028/5224 lines changed (19.68% ≤ 25.00%)"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "86/16121 lines changed (0.53% ≤ 1.00%)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "23 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path done"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.7.0",
+    "taskManifestHash": "f8dbf0cf5bcf58eea1fed596fae039c14f119cc4db427a38d617626575f3a1fa",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "claude-code:claude-fable-5-2",
+    "provider": "claude-code",
+    "selectionSource": "flag",
+    "segment": "saved-login",
+    "pinning": "weak"
+  },
+  "cost": {
+    "usd": null,
+    "priceTableVersion": null
+  },
+  "stats": {
+    "exitPath": "done",
+    "turnsUsed": 9,
+    "maxTurns": 40,
+    "repairCyclesUsed": 2,
+    "maxRepairCycles": 5,
+    "tokensIn": 1990215,
+    "tokensOut": 49669,
+    "filesTouched": [
+      ".copperhead/constraints.json",
+      ".copperhead/runs/2026-12-01T21-33-47-425Z/summary.md",
+      ".copperhead/runs/2026-12-01T21-33-47-425Z/transcript.jsonl",
+      "docs/BOARD-STATS.md",
+      "docs/BOM.md",
+      "docs/CHANGELOG.md",
+      "docs/DECISIONS.md",
+      "docs/PINOUT.md",
+      "docs/SPEC.md",
+      "docs/SUBSYSTEMS.md",
+      "hardware/schematic.intent.json",
+      "hardware/sym-lib-table",
+      "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+      "openspec/changes/vout-3v3-divider-led-rail-rename/proposal.md",
+      "openspec/changes/vout-3v3-divider-led-rail-rename/tasks.md",
+      "sym-lib-cache/Connector.kicad_sym",
+      "sym-lib-cache/Connector_Generic.kicad_sym",
+      "sym-lib-cache/Device.kicad_sym",
+      "sym-lib-cache/Mechanical.kicad_sym",
+      "sym-lib-cache/Regulator_Switching.kicad_sym",
+      "sym-lib-cache/Transistor_FET.kicad_sym",
+      "sym-lib-cache/copperhead_power.kicad_sym"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/2026-12-01/claude-code-claude-fable-5-2/do-tps5430-vout-3v3-accepted/run-4/.copperhead/runs/2026-12-01T21-33-47-425Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/2026-12-01/claude-code-claude-fable-5-2/do-tps5430-vout-3v3-accepted/run-4"
+  }
+}
