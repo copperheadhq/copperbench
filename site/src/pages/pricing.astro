@@ -19,7 +19,7 @@ const price = (x: number | null) => (x === null ? 'unset' : `$${x}`);
 >
   <h1>Pricing table</h1>
   <p class="section-lead">
-    Cost per passing task is computed from token counts and this table, as described in
+    Cost per passing task is computed from token counts and this table, as described in{' '}
     <a href={to(at, 'standard#10-cost-accounting')}>section 10 of the standard</a>. Each record stores the USD figure it computed and
     the table version it used, so a later edit to this file doesn't change any published result. Routes that don't have a meaningful
     per-token price are recorded with a null cost and shown in a separate table rather than alongside the costed ones.

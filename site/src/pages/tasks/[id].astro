@@ -78,7 +78,7 @@ const source = `tasks/${task.id}`;
         <tbody>
           {task.assertions.map((a) => (
             <tr>
-              <td class="mono">{a.id}</td>
+              <td class="mono id">{a.id}</td>
               <td class="mono secondary"><a href={to(at, 'standard#6-the-assertion-vocabulary')}>{a.type}</a></td>
               <td class="mono muted args">{argsText(a.args)}</td>
               <td class="right secondary num">{a.weight}</td>
