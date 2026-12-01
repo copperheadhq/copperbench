@@ -35,6 +35,7 @@ const UNPRICED = new Set<Segment>(['saved-login', 'open-weight-self-hosted']);
 const costTitle = (r: Row) => {
   if (r.costPerPass !== null) return `${usd(r.costUsd)} across ${plural(r.runs, 'run')}, ${usd(r.costPerTask)} a run`;
   if (r.segment !== null && UNPRICED.has(r.segment)) return 'No per-token price: a subscription login or a self-hosted model';
+  if (r.costedRuns === 0) return 'No cost recorded for this route yet; the About page says why';
   if (r.costUsd === null) return `Cost recorded for ${r.costedRuns} of ${plural(r.runs, 'run')}, so no total`;
   return 'No passing run to divide the cost by';
 };

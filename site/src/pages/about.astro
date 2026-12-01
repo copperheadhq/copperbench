@@ -78,6 +78,12 @@ const TIER_BLURB: Record<Tier, string> = {
           <li><span class="tag tag-null"><Icon name="dash" /></span><b>Subscription login</b>: a saved Claude Code, ChatGPT or Cursor login. There is no per-token price, so cost is recorded as null, and the provider may change the model behind the login.</li>
           <li><span class="tag tag-open"><Icon name="unlock" /></span><b>Open weights</b>: priced at the host's rate when hosted; self-hosted runs record tokens but no USD.</li>
         </ul>
+        <p>
+          Gemini models on Vertex AI are priced but carry no cost yet. Vertex reports a model's thinking tokens outside
+          <code>completion_tokens</code> and bills them as output, and the copperhead release these runs used counts only
+          <code>completion_tokens</code>, so any figure computed from its token counts would be too low. Their runs record no cost
+          until a copperhead release counts thinking tokens.
+        </p>
       </section>
 
       <section class="section" id="tiers">

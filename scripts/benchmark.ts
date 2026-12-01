@@ -33,6 +33,8 @@ import { fileURLToPath } from 'node:url';
 
 import {
   compatEnv,
+  envForRun,
+  mintAdcToken,
   costOfRun,
   priceCoversHost,
   killActiveRuns,
@@ -40,6 +42,7 @@ import {
   modelSlug,
   priceOf,
   providerRuntime,
+  routeEnv,
   routeOf,
   runCopperhead,
   runStatsOf,
@@ -295,6 +298,8 @@ async function main(argv: string[]): Promise<number> {
   // names it: `claude-code:claude-opus-5-5` runs on the saved Claude Code login.
   let route: ModelRoute | undefined;
   let childEnv: NodeJS.ProcessEnv | undefined;
+  // Called once per run, so a minted credential is fresh for each (envForRun).
+  let runEnv: () => NodeJS.ProcessEnv | undefined = () => childEnv;
   const pricing = loadPricing(REPO);
   if (mode === 'agent') {
     const model = arg(argv, '--model');
@@ -308,6 +313,12 @@ async function main(argv: string[]): Promise<number> {
       return 2;
     }
     route = r;
+    const provider = r.provider;
+    childEnv = routeEnv(process.env, provider);
+    if (provider === 'anthropic' && !process.env['ANTHROPIC_API_KEY']?.trim()) {
+      console.error(`${r.id} is the Anthropic API route and needs ANTHROPIC_API_KEY, which is not set.`);
+      return 2;
+    }
     // copperhead's compat route reads its endpoint from COPPERHEAD_BASE_URL and
     // its key from the variable COPPERHEAD_API_KEY_ENV names. The runner checks
     // both are there before spending anything, and never reads the key itself.
@@ -328,11 +339,21 @@ async function main(argv: string[]): Promise<number> {
       }
       // copperhead waives the key for a loopback endpoint (its isLocalEndpoint).
       const loopback = /^(localhost|127\.|\[?::1\]?$)/.test(new URL(baseURL).hostname) || new URL(baseURL).hostname.endsWith('.local');
-      if (!loopback && !process.env[keyEnv]?.trim()) {
+      if (price?.auth === 'gcloud-adc') {
+        // Minted per run; minting once here fails fast when there are no credentials.
+        try {
+          mintAdcToken();
+        } catch {
+          console.error(`${route.id} takes a token from Application Default Credentials, and gcloud could not mint one. Run \`gcloud auth application-default login\` first.`);
+          return 2;
+        }
+      } else if (!loopback && !process.env[keyEnv]?.trim()) {
         console.error(`${route.id} needs its key in the environment variable ${keyEnv}, which is not set.`);
         return 2;
       }
-      childEnv = compatEnv(process.env, baseURL, keyEnv, price);
+      const base = compatEnv(process.env, baseURL, keyEnv, price);
+      childEnv = base;
+      runEnv = () => envForRun(base, keyEnv, price);
     }
   }
 
@@ -402,7 +423,7 @@ async function main(argv: string[]): Promise<number> {
 
     for (let i = 0; i < repeats; i += 1) {
       if (route !== undefined) {
-        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date, env: childEnv, pricing });
+        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date, env: runEnv(), pricing });
         if (outcome !== 'pass') failures += 1;
         if (outcome === 'session-limit') {
           console.error('\nthe saved login reached its usage limit; stopping, since every later run would end the same way');
@@ -616,6 +637,7 @@ async function runAgentOnce(o: {
       `  exit ${stats.exitPath}, ${stats.turnsUsed}/${stats.maxTurns} turns, ${stats.repairCyclesUsed} repair cycle(s), ` +
         `${(run.durationMs / 1000).toFixed(0)} s, sandbox ${path.relative(REPO, keepDir)}`,
     );
+    if (runCost === null && price?.uncostedBecause) console.log(`  cost not recorded: ${price.uncostedBecause}`);
     if (runCost !== null) {
       console.log(`  cost $${runCost.usd.toFixed(4)}${runCost.bound === null ? '' : `, ${runCost.bound === 'upper' ? 'an upper bound' : 'approximate'}: ${runCost.reason}`}`);
     }
