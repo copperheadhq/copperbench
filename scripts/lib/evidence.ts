@@ -17,7 +17,7 @@ import path from 'node:path';
 
 import { listNets, listSymbols } from 'copperhead/dist/kicad/sexp.js';
 
-import { baselineLineCount, changedPaths, commitsSince, diffStatFor, treeIsByteIdenticalTo } from './git.ts';
+import { baselineLineCount, baselineText, changedPaths, commitsSince, diffStatFor, treeIsByteIdenticalTo } from './git.ts';
 import { exportNetlist, type Netlist } from './netlist.ts';
 
 // ---------------------------------------------------------------------------
@@ -147,6 +147,11 @@ export class DiffEvidence {
     return baselineLineCount(this.dir, this.baselineSha, filePath);
   }
 
+  /** A file as it stood at the baseline commit, for comparing the start with the end. */
+  baselineText(filePath: string): string | undefined {
+    return baselineText(this.dir, this.baselineSha, filePath);
+  }
+
   isPristine(): boolean {
     return treeIsByteIdenticalTo(this.dir, this.baselineSha);
   }
@@ -223,8 +228,15 @@ export interface Evidence {
   endState: EndState;
   diff: DiffEvidence;
   transcript: Transcript;
-  /** Fixture baseline reports, for the baseline-relative assertions. */
+  /**
+   * Baseline counts for the baseline-relative assertions: the fixture's, with
+   * each kind a patched task records replacing the fixture's for that kind.
+   */
   baseline: Record<string, unknown>;
+  /** How the scorer runs DRC for this task (task.json `verification`). */
+  verification?: { refillZones?: boolean | undefined } | undefined;
+  /** Absolute path to the task's `grading.kicad_dru`, when it has one. */
+  gradingRules?: string | undefined;
   /** False when kicad-cli is absent, which makes ERC/DRC unevaluable. */
   kicadAvailable: boolean;
   /** Board path relative to the sandbox, or null for schematic-only fixtures. */

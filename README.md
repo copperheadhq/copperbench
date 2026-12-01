@@ -20,7 +20,7 @@ Start with [STANDARD.md](STANDARD.md). It is normative: it defines the task form
 | [fixtures/FIXTURES.md](fixtures/FIXTURES.md) | The fixture standard: selection, license policy, preparation, candidate shortlist |
 | `fixtures/` | Real open-hardware KiCad boards, frozen at a pinned upstream commit and content-hashed |
 | `schema/` | JSON Schemas for the task manifest, assertion list, fixture manifest, and result record |
-| `tasks/` | One directory per task: `task.json`, `assertions.json`, `README.md` |
+| `tasks/` | One directory per task: `task.json`, `assertions.json`, `README.md`, and optionally a `start.patch` and a `grading.kicad_dru` |
 | `pricing.json` | Dated, versioned price table for cost accounting |
 | `results/` | Append-only result records, one JSON per run |
 | `LEADERBOARD.md` | Generated from `results/`, never hand-edited |
@@ -36,7 +36,7 @@ Because the two repositories version independently, every result record stamps t
 
 ## Status
 
-The standard, schemas, fixture policy, five real fixtures, four worked tasks, suite validation, the sandbox, the scorer, and result records are in place, and the whole loop runs offline. What is missing is the agent: `--mode agent` needs a provider credential and is not implemented, and six assertion types are still stubs that report `unevaluable` rather than guessing. The baseline-relative ERC and DRC checks run when `kicad-cli` is present and report `unevaluable` when it is not. The aggregate report, `LEADERBOARD.md`, and the paper generator are still to come; see the [task list](openspec/changes/add-model-benchmark-suite/tasks.md).
+The standard, schemas, fixture policy, five real fixtures, six worked tasks, suite validation, the sandbox, the scorer, and result records are in place, and the whole loop runs offline. What is missing is the agent: `--mode agent` needs a provider credential and is not implemented, and four assertion types are still stubs that report `unevaluable` rather than guessing. The baseline-relative ERC and DRC checks run when `kicad-cli` is present and report `unevaluable` when it is not. The aggregate report, `LEADERBOARD.md`, and the paper generator are still to come; see the [task list](openspec/changes/add-model-benchmark-suite/tasks.md).
 
 The suite ships two provider-free run modes that prove it discriminates before any credential is spent: `--mode noop` does nothing and every discriminating assertion must fail, and `--mode gold` applies a reference solution and every evaluable assertion must pass.
 
@@ -45,6 +45,7 @@ Worked examples to read before writing a task:
 - [tasks/do-rename-net/](tasks/do-rename-net/) shows an `edit` task, and how surgicality is bounded rather than described.
 - [tasks/do-budget-refusal-pullup/](tasks/do-budget-refusal-pullup/) shows a `refusal` task, and how a refusal is graded on its citation rather than its tone.
 - [tasks/do-tps5430-vout-3v3/](tasks/do-tps5430-vout-3v3/) shows a task graded against a vendor reference design, TI's TPS5430 datasheet and evaluation module, with the arithmetic behind each band, and a consequence the request does not name.
+- [tasks/do-tps5430-place-power-stage/](tasks/do-tps5430-place-power-stage/) and [tasks/do-tps5430-route-power-stage/](tasks/do-tps5430-route-power-stage/) show layout tasks: a starting state defined by a patch that removes the answer, the datasheet's qualitative layout guidance turned into measured bounds, and the correct and bad layouts each bound was calibrated between.
 
 ## Verifying a fixture today
 

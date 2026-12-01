@@ -1,0 +1,527 @@
+{
+  "_comment": "Layouts that calibrate do-tps5430-place-power-stage's bounds (design L11). Each is a set of moves applied to the task's starting state. Every correct layout passes every required assertion; every bad layout fails each assertion it lists. Measurements are in the task README.",
+  "correct": [
+    {
+      "name": "alternative",
+      "describe": "Every staged part moved or turned from the reference: C2 rather than C1 closes the input loops and C1 serves as bulk, the divider stands vertical, C6 rather than C5 is the output capacitor at L1, and U1, C3, C4, D3, L1 and C5 are shifted.",
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126.5,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C2",
+          "x": 131.9,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C1",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 135.2,
+          "y": 120.8,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126.5,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "D3",
+          "x": 136.9,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.6,
+          "y": 128.6,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 144.6,
+          "y": 116.8,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 152.9,
+          "y": 119.3,
+          "rotation": 90
+        },
+        {
+          "ref": "R2",
+          "x": 120.4,
+          "y": 126.4,
+          "rotation": 90
+        },
+        {
+          "ref": "R3",
+          "x": 121.9,
+          "y": 129.6,
+          "rotation": 90
+        }
+      ]
+    }
+  ],
+  "bad": [
+    {
+      "name": "input capacitors beyond D3",
+      "fails": [
+        "input-cap-at-vin",
+        "bypass-loop",
+        "catch-diode-loop"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 142.5,
+          "y": 118,
+          "rotation": 0
+        },
+        {
+          "ref": "C2",
+          "x": 147.5,
+          "y": 118,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 110,
+          "y": 133,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 152.8,
+          "y": 118.5,
+          "rotation": 90
+        },
+        {
+          "ref": "D3",
+          "x": 136.4,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.35,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 119.5,
+          "y": 127.2,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 119.5,
+          "y": 129.405,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "name": "D3 beyond L1",
+      "fails": [
+        "catch-diode-loop",
+        "switch-node-span"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 131.4,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C2",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 145.5,
+          "y": 116.8,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 152.8,
+          "y": 118.5,
+          "rotation": 90
+        },
+        {
+          "ref": "L1",
+          "x": 140.5,
+          "y": 129,
+          "rotation": 0
+        },
+        {
+          "ref": "D3",
+          "x": 152.3,
+          "y": 127,
+          "rotation": -90
+        },
+        {
+          "ref": "R2",
+          "x": 119.5,
+          "y": 127.2,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 119.5,
+          "y": 129.405,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "name": "output capacitors at the far left",
+      "fails": [
+        "output-cap-at-inductor"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 131.4,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C2",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 110,
+          "y": 133,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 104,
+          "y": 128,
+          "rotation": 90
+        },
+        {
+          "ref": "D3",
+          "x": 136.4,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.35,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 119.5,
+          "y": 127.2,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 119.5,
+          "y": 129.405,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "name": "output capacitors above L1",
+      "fails": [
+        "output-cap-at-inductor"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 131.4,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C2",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 110,
+          "y": 133,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 146,
+          "y": 113,
+          "rotation": 180
+        },
+        {
+          "ref": "D3",
+          "x": 136.4,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.35,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 119.5,
+          "y": 127.2,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 119.5,
+          "y": 129.405,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "name": "divider at the output connector",
+      "fails": [
+        "divider-at-vsense"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 131.4,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C2",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 126,
+          "y": 122.3,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 145.5,
+          "y": 116.8,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 152.8,
+          "y": 118.5,
+          "rotation": 90
+        },
+        {
+          "ref": "D3",
+          "x": 136.4,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.35,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 146.5,
+          "y": 104,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 146.5,
+          "y": 106,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "name": "boot capacitor far from U1",
+      "fails": [
+        "boot-cap-close",
+        "switch-node-span"
+      ],
+      "moves": [
+        {
+          "ref": "U1",
+          "x": 126,
+          "y": 126.5,
+          "rotation": 0
+        },
+        {
+          "ref": "C1",
+          "x": 131.4,
+          "y": 127.4,
+          "rotation": -90
+        },
+        {
+          "ref": "C2",
+          "x": 134,
+          "y": 117.2,
+          "rotation": 0
+        },
+        {
+          "ref": "C3",
+          "x": 134.7,
+          "y": 121,
+          "rotation": 0
+        },
+        {
+          "ref": "C4",
+          "x": 113,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "C5",
+          "x": 145.5,
+          "y": 116.8,
+          "rotation": 0
+        },
+        {
+          "ref": "C6",
+          "x": 152.8,
+          "y": 118.5,
+          "rotation": 90
+        },
+        {
+          "ref": "D3",
+          "x": 136.4,
+          "y": 128,
+          "rotation": -90
+        },
+        {
+          "ref": "L1",
+          "x": 147.35,
+          "y": 128,
+          "rotation": 0
+        },
+        {
+          "ref": "R2",
+          "x": 119.5,
+          "y": 127.2,
+          "rotation": 0
+        },
+        {
+          "ref": "R3",
+          "x": 119.5,
+          "y": 129.405,
+          "rotation": 0
+        }
+      ]
+    }
+  ]
+}

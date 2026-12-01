@@ -27,18 +27,24 @@ function text(findings: Finding[]): string {
   return findings.map((f) => `${f.where}: ${f.what} ${(f.detail ?? []).join(' ')}`).join('\n');
 }
 
+// The committed suite applies each task's start patch and loads the patched
+// board through kicad-cli, which takes several seconds alone and more beside
+// the kicad-heavy test files. Validate it once and share the result.
 describe('the committed suite', () => {
+  let committed: ReturnType<typeof validateSuite> | undefined;
+  const validated = (): ReturnType<typeof validateSuite> => (committed ??= validateSuite(REPO));
+
   it('validates clean', () => {
-    const result = validateSuite(REPO);
+    const result = validated();
     expect(text(result.findings)).toBe('');
     expect(result.ok).toBe(true);
-  });
+  }, 120_000);
 
   it('reports the fixtures and tasks it checked', () => {
-    const result = validateSuite(REPO);
+    const result = validated();
     expect(result.fixtures).toBeGreaterThan(0);
     expect(result.tasks).toBeGreaterThan(0);
-  });
+  }, 120_000);
 });
 
 describe('the synthetic baseline suite', () => {

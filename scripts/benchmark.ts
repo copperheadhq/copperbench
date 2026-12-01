@@ -32,6 +32,7 @@ import { kicadMajor, loadRecords } from './lib/leaderboard.ts';
 import { buildRecord, detectKicadCliVersion, nextRunIndex, SCHEMA_VERSION, SUITE_VERSION, taskManifestHash, writeRecord } from './lib/record.ts';
 import { materialize, type Sandbox } from './lib/sandbox.ts';
 import { scoreRun, type Score } from './lib/score.ts';
+import { moveFootprint } from 'copperhead/dist/kicad/populate.js';
 import { validateSuite } from './validate.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,6 +47,11 @@ interface Task {
 }
 
 interface GoldSolution {
+  /**
+   * Footprint moves on the fixture's board, applied with copperhead's own
+   * `moveFootprint`: the shape a placement run's `move_footprint` calls take.
+   */
+  moves?: Array<{ ref: string; x: number; y: number; rotation?: number }>;
   /** Files written verbatim, path relative to the sandbox. */
   files?: Record<string, string>;
   /** Surgical in-place replacements, the shape a real edit takes. */
@@ -136,7 +142,14 @@ function runNoop(sandbox: Sandbox, task: Task): void {
   ]);
 }
 
-function runGold(sandbox: Sandbox, task: Task, gold: GoldSolution): void {
+function runGold(sandbox: Sandbox, task: Task, gold: GoldSolution, fixture: Record<string, any>): void {
+  if (gold.moves !== undefined && gold.moves.length > 0) {
+    const board = path.join(sandbox.dir, fixture['artifacts']?.board as string);
+    let text = readFileSync(board, 'utf8');
+    for (const m of gold.moves) text = moveFootprint(text, m.ref, m.x, m.y, m.rotation);
+    writeFileSync(board, text);
+  }
+
   for (const [rel, body] of Object.entries(gold.files ?? {})) {
     const abs = path.join(sandbox.dir, rel);
     mkdirSync(path.dirname(abs), { recursive: true });
@@ -165,13 +178,26 @@ function runGold(sandbox: Sandbox, task: Task, gold: GoldSolution): void {
 // Scoring one run
 // ---------------------------------------------------------------------------
 
+/** The task's start patch, when it declares one (STANDARD.md section 3.1). */
+function patchFileOf(task: Task): string | undefined {
+  const name = task.manifest['setup']?.patch as string | undefined;
+  return name === undefined ? undefined : path.join(task.dir, name);
+}
+
 async function scoreSandbox(sandbox: Sandbox, task: Task, fixture: Record<string, any>): Promise<Score> {
   const schematic = fixture['artifacts']?.schematic ?? '';
+  // A patched task's recorded baseline replaces the fixture's kind by kind:
+  // the patch changes the board, so the fixture's DRC counts no longer
+  // describe where the run started, while its ERC counts may still.
+  const { note: _note, ...taskBaseline } = (task.manifest['baseline'] ?? {}) as Record<string, unknown>;
+  const rules = path.join(task.dir, 'grading.kicad_dru');
   const evidence: Evidence = {
     endState: new EndState(sandbox.dir, schematic),
     diff: new DiffEvidence(sandbox.dir, sandbox.baselineSha),
     transcript: Transcript.fromSandbox(sandbox.dir),
-    baseline: fixture['baseline'] ?? {},
+    baseline: { ...(fixture['baseline'] ?? {}), ...taskBaseline },
+    verification: task.manifest['verification'],
+    gradingRules: existsSync(rules) ? rules : undefined,
     kicadAvailable: detectKicadCliVersion() !== null,
     boardPath: (fixture['artifacts']?.board as string | null | undefined) ?? null,
   };
@@ -251,13 +277,14 @@ async function main(argv: string[]): Promise<number> {
     const sandbox = materialize({
       treeDir: path.join(fixtureDir, 'tree'),
       config: task.manifest['config'],
+      patchFile: patchFileOf(task),
       setupCommands: task.manifest['setup']?.commands,
       runSetup: runSetupCommand,
     });
 
     try {
       if (mode === 'noop') runNoop(sandbox, task);
-      else if (gold) runGold(sandbox, task, gold);
+      else if (gold) runGold(sandbox, task, gold, fixture);
 
       const score = await scoreSandbox(sandbox, task, fixture);
       const relDir = path.join(date, `harness-${mode}`, task.id);
@@ -353,6 +380,7 @@ async function rescore(dir: string): Promise<number> {
         : materialize({
             treeDir: path.join(fixtureDir, 'tree'),
             config: task.manifest['config'],
+            patchFile: patchFileOf(task),
             setupCommands: task.manifest['setup']?.commands,
             runSetup: runSetupCommand,
           });
@@ -361,7 +389,7 @@ async function rescore(dir: string): Promise<number> {
       else if (runMode === 'gold') {
         const gold = loadGold(task.id);
         if (!gold) throw new Error(`no reference solution for ${task.id}`);
-        runGold(sandbox, task, gold);
+        runGold(sandbox, task, gold, fixture);
       }
       const score = await scoreSandbox(sandbox, task, fixture);
 

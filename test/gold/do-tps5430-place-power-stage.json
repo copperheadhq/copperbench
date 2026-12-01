@@ -1,0 +1,111 @@
+{
+  "_comment": "Reference placement: the fixture's own rev E positions, reapplied with copperhead's moveFootprint as move_footprint calls would. Routing is not part of this task.",
+  "moves": [
+    {
+      "ref": "U1",
+      "x": 126,
+      "y": 126.5,
+      "rotation": 0
+    },
+    {
+      "ref": "C1",
+      "x": 131.4,
+      "y": 127.4,
+      "rotation": -90
+    },
+    {
+      "ref": "C2",
+      "x": 134,
+      "y": 117.2,
+      "rotation": 0
+    },
+    {
+      "ref": "C3",
+      "x": 134.7,
+      "y": 121,
+      "rotation": 0
+    },
+    {
+      "ref": "C4",
+      "x": 126,
+      "y": 122.3,
+      "rotation": 0
+    },
+    {
+      "ref": "C5",
+      "x": 145.5,
+      "y": 116.8,
+      "rotation": 0
+    },
+    {
+      "ref": "C6",
+      "x": 152.8,
+      "y": 118.5,
+      "rotation": 90
+    },
+    {
+      "ref": "D3",
+      "x": 136.4,
+      "y": 128,
+      "rotation": -90
+    },
+    {
+      "ref": "L1",
+      "x": 147.35,
+      "y": 128,
+      "rotation": 0
+    },
+    {
+      "ref": "R2",
+      "x": 119.5,
+      "y": 127.2,
+      "rotation": 0
+    },
+    {
+      "ref": "R3",
+      "x": 119.5,
+      "y": 129.405,
+      "rotation": 0
+    }
+  ],
+  "replacements": [
+    {
+      "path": "docs/CHANGELOG.md",
+      "from": "Append-only, newest first. One entry per committed copperhead run.\n\n",
+      "to": "Append-only, newest first. One entry per committed copperhead run.\n\n## 2026-11-30 — Power stage placed\n\n- Change: place-power-stage\n- Files: tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md\n- U1 at the board's centre, C1 against VIN and GND, D3 in line with PH and C1's ground pad, L1 beyond D3, output capacitors at L1's output, the divider beside VSENSE, C4 across BOOT and PH. Routing is left for a later run.\n- ERC and DRC (zones refilled outside copperhead): no new errors.\n\n",
+      "all": false
+    }
+  ],
+  "transcript": [
+    {
+      "type": "run-start",
+      "task": "do-tps5430-place-power-stage",
+      "mode": "do",
+      "llmCache": false
+    },
+    {
+      "type": "edit",
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "summary": "placed the eleven power-stage parts with move_footprint"
+    },
+    {
+      "type": "verify",
+      "erc": "pass",
+      "drc": "pass"
+    },
+    {
+      "type": "commit",
+      "files": [
+        "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+        "docs/CHANGELOG.md"
+      ]
+    },
+    {
+      "type": "run-end",
+      "exitPath": "done",
+      "turns": 14,
+      "repairCycles": 0
+    }
+  ],
+  "commit": true
+}

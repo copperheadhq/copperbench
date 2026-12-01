@@ -13,6 +13,14 @@ import { hashFixtureTree } from '../scripts/lib/hash.ts';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/**
+ * Yield to the event loop. A test worker reads vitest's replies only between
+ * macrotasks, and vitest gives up on a reply after 60 s. A file of synchronous
+ * kicad-cli tests that runs longer than that without yielding fails with
+ * "Timeout calling onTaskUpdate" even when every test passes.
+ */
+export const breathe = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
 const UPSTREAM_URL = 'https://github.com/example/demo-board';
 
 /** A schematic body that is valid enough to be a file; nothing parses it here. */

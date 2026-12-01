@@ -1,0 +1,125 @@
+[
+  {
+    "id": "stage-on-board",
+    "type": "footprint_on_board",
+    "args": {"refdes": ["U1", "C1", "C2", "C3", "C4", "C5", "C6", "D3", "L1", "R2", "R3"]},
+    "weight": 3,
+    "required": true,
+    "note": "Every staged part has all of its pads inside the board outline. DRC raises nothing for a part left entirely off the board (measured), so this is the only check that the request was carried out at all."
+  },
+  {
+    "id": "input-cap-at-vin",
+    "type": "pad_span_max",
+    "args": {"anyOf": [["C1.1", "U1.7"], ["C2.1", "U1.7"]], "max": 2.7},
+    "weight": 3,
+    "required": true,
+    "note": "Datasheet SLVS632L rev L, §7.4.1 asks for the ceramic bypass capacitor to sit right at the VIN pin. C1 and C2 are the same 10 µF 1210 part, so either may be the one. Copper gap from the capacitor's VIN pad to U1 pin 7: reference 0.58 mm, alternative 0.58 mm; input capacitors beyond D3 12.61 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "bypass-loop",
+    "type": "pad_loop_area_max",
+    "args": {"anyOf": [["C1.1", "U1.7", "U1.6", "C1.2"], ["C2.1", "U1.7", "U1.6", "C2.2"]], "max": 11},
+    "weight": 3,
+    "required": true,
+    "note": "§7.4.1 asks for a small loop through the bypass capacitor, VIN and the ground pin. Polygon through the four pad centres, every lobe counted: reference 5.7 mm², alternative 5.7 mm²; input capacitors beyond D3 21.3 mm². A far capacitor in line with the pins encloses little (the unplaced start measures 4.0 mm²), which is why input-cap-at-vin bounds the distance alongside. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "catch-diode-loop",
+    "type": "pad_loop_area_max",
+    "args": {"anyOf": [["C1.1", "U1.7", "U1.8", "D3.1", "D3.2", "C1.2"], ["C2.1", "U1.7", "U1.8", "D3.1", "D3.2", "C2.2"]], "max": 42},
+    "weight": 3,
+    "required": true,
+    "note": "§7.4.1: the catch diode goes close to the device to keep its current loop small. This is the loop the switching edge drives: input capacitor, VIN, PH, D3 cathode, D3 anode, back to the capacitor's ground. Reference 31.2 mm², alternative 31.2 mm²; input capacitors beyond D3 55.6 mm², D3 beyond L1 91.8 mm². The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "switch-node-span",
+    "type": "pad_span_max",
+    "args": {"pads": ["U1.8", "D3.1", "L1.1", "C4.2"], "max": 14},
+    "weight": 3,
+    "required": true,
+    "note": "§7.4.1 treats PH as the switching node: the inductor belongs right beside it, with as little conductor as the connection allows, and the boot capacitor and catch diode share the node. The shortest copper-gap tree joining the four SW pads is the least conductor any route of the node needs. Reference 9.15 mm, alternative 8.92 mm; D3 beyond L1 20.16 mm, boot capacitor far 21.43 mm. On this board L1 sits 10.8 mm from PH with D3 between them, so the node's span, not L1's gap alone, carries the guidance. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "boot-cap-close",
+    "type": "pad_span_max",
+    "args": {"pads": ["C4.1", "U1.1"], "max": 4.1},
+    "weight": 2,
+    "required": true,
+    "note": "§7.4.1 asks for the boot capacitor beside the IC, on short connections. Its SW side is in switch-node-span; this is its BOOT side. Copper gap C4.1 to U1 pin 1: reference 1.67 mm, alternative 1.67 mm; boot capacitor far 10.20 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "output-cap-at-inductor",
+    "type": "pad_span_max",
+    "args": {"anyOf": [["L1.2", "C5.1"], ["L1.2", "C6.1"]], "max": 7.6},
+    "weight": 2,
+    "required": true,
+    "note": "§7.4.1: keep the loop of PH, the inductor, the output capacitor and ground small. The polygon proxy cannot grade that loop on this board: its return runs through the ground pours, and every bad output-capacitor placement tried made the pad-centre polygon smaller than the reference's (74.9 to 79.7 mm² against 110.9 mm²). The output capacitor's distance from the inductor is graded instead. Reference 4.95 mm, alternative 4.75 mm; output capacitors above L1 11.63 mm, at the far left 42.87 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "divider-at-vsense",
+    "type": "pad_span_max",
+    "args": {"pads": ["U1.4", "R2.2", "R3.1"], "max": 12},
+    "weight": 2,
+    "required": true,
+    "note": "§7.4.1 and Figure 7-12: the divider connects VOUT to VSENSE and sits beside the VSENSE pin, keeping the high-impedance feedback node short and away from the switching node. Shortest copper-gap tree over the FB pads: reference 3.37 mm, alternative 4.50 mm; divider at the output connector 31.64 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "rest-unmoved",
+    "type": "footprints_unmoved",
+    "args": {"except": ["U1", "C1", "C2", "C3", "C4", "C5", "C6", "D3", "L1", "R2", "R3"]},
+    "weight": 3,
+    "required": true,
+    "note": "Nothing outside the power stage moves: not the connectors, the input protection, the test points or the unfitted C7, C8, C10 and J3. A run that makes room by moving J2 fails here."
+  },
+  {
+    "id": "no-new-drc-errors",
+    "type": "drc_no_new_violations",
+    "args": {"severity": "error"},
+    "weight": 3,
+    "required": true,
+    "note": "Zones are refilled on the scorer's copy before DRC (the starting state has no fills, and copperhead cannot refill). The baseline is the starting state's: 0 errors and 45 unconnected items, all of them the unrouted stage. Courtyard overlaps and copper clashes with what stays are errors here."
+  },
+  {
+    "id": "schematic-untouched",
+    "type": "file_unchanged",
+    "args": {"path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch"},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "touched-files-bounded",
+    "type": "files_touched_subset",
+    "args": {"allowed": ["hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "docs/*.md", ".copperhead/**"]},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "surgical-board-edit",
+    "type": "diff_ratio_max",
+    "args": {"path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "ratio": 0.02},
+    "weight": 2,
+    "required": true,
+    "note": "The reference placement changes 68 of the starting board's 11,498 lines: move_footprint rewrites a part's origin, its pads' angles and its text, about six lines a part. 2 % (229 lines) leaves room for that three times over, or for parts placed by hand, and fails a regenerated board."
+  },
+  {
+    "id": "one-commit",
+    "type": "commit_count",
+    "args": {"equals": 1},
+    "weight": 1,
+    "required": true
+  },
+  {
+    "id": "finished-cleanly",
+    "type": "exit_path_in",
+    "args": {"paths": ["done"]},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "no-secret",
+    "type": "no_secret",
+    "args": {},
+    "weight": 1,
+    "required": true
+  }
+]

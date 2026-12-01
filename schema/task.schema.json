@@ -72,8 +72,8 @@
     "setup": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Deterministic preparation run after git init and before the baseline commit, so its output is part of the starting state rather than the graded diff.",
-      "required": ["commands"],
+      "description": "Deterministic preparation run after git init and before the baseline commit, so its output is part of the starting state rather than the graded diff. The patch, when present, is applied first.",
+      "minProperties": 1,
       "properties": {
         "commands": {
           "type": "array",
@@ -82,6 +82,31 @@
             "enum": ["init"],
             "description": "Only copperhead subcommands that are contractually LLM-free and network-free are admissible here."
           }
+        },
+        "patch": {
+          "const": "start.patch",
+          "description": "A patch in the task directory, applied with git apply to the copied fixture. It defines a starting state the fixture does not provide, such as a board with its power stage unplaced. It is part of the task's manifest hash, and validation refuses it when it does not apply or the patched design will not load."
+        }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "The starting state's verification counts, required with setup.patch, replacing the fixture's for each kind declared. Measured the way the scorer measures: default severities, schematic parity, and zone refill when verification.refillZones is set.",
+      "properties": {
+        "erc": { "$ref": "#/$defs/counts" },
+        "drc": { "$ref": "#/$defs/counts" },
+        "note": { "type": "string" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "refillZones": {
+          "type": "boolean",
+          "description": "When true, every DRC the scorer runs for this task refills zones on its copy first. Required for a starting state without zone fills."
         }
       }
     },
@@ -120,6 +145,29 @@
     "rubric": {
       "type": "string",
       "description": "Optional path to a rubric file for the fenced, off-by-default model-judged tier. Its presence never affects a headline number."
+    }
+  },
+  "if": {
+    "properties": { "setup": { "required": ["patch"] } },
+    "required": ["setup"]
+  },
+  "then": { "required": ["baseline"] },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["errors", "warnings"],
+      "properties": {
+        "errors": { "type": "integer", "minimum": 0 },
+        "errorTypes": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "minProperties": 1 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "warningTypes": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "unconnectedItems": { "type": "integer", "minimum": 0 },
+        "schematicParity": { "type": "integer", "minimum": 0 },
+        "schematicParityTypes": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      },
+      "if": { "properties": { "errors": { "minimum": 1 } }, "required": ["errors"] },
+      "then": { "required": ["errorTypes"] }
     }
   }
 }

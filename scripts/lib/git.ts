@@ -71,6 +71,15 @@ export function treeIsByteIdenticalTo(cwd: string, sha: string): boolean {
   return gitCapture(cwd, ['rev-parse', 'HEAD']).trim() === sha;
 }
 
+/** A path's text as it stood at the baseline commit, or undefined when it did not exist. */
+export function baselineText(cwd: string, sha: string, filePath: string): string | undefined {
+  try {
+    return gitCapture(cwd, ['show', `${sha}:${filePath}`]);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Line count of a path as it stood at the baseline commit. */
 export function baselineLineCount(cwd: string, sha: string, filePath: string): number {
   try {

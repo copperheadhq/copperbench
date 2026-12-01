@@ -1,0 +1,15 @@
+(version 1)
+
+# Grading rules for do-tps5430-route-power-stage. The scorer appends these
+# after the project's own rules on its copy of the run's end state, so they
+# govern where both match. They are never copied into the sandbox.
+
+# SLVS632L rev L, section 7.4.1: the boot capacitor's connections stay short.
+(rule "grade:boot-length"
+	(condition "A.NetName == '/BOOT'")
+	(constraint length (max 6.5mm)))
+
+# Section 7.4.1: the VSENSE (FB) trace keeps its distance from the PH (SW) trace.
+(rule "grade:fb-away-from-sw"
+	(condition "A.NetName == 'FB' && B.NetName == 'SW'")
+	(constraint clearance (min 1.2mm)))
