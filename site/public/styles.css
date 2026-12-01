@@ -608,6 +608,7 @@ code {
   .table.board tbody tr { padding: 0.75rem 0.875rem; border-bottom: 1px solid var(--border); }
   .table.board tbody tr:last-child { border-bottom: 0; }
   .table.board tbody tr:has(td.empty) { display: block; padding: 0; }
+  .table.board td.empty { padding: 2rem 1rem; }
   .table.board thead tr { grid-template-areas: "model score"; padding: 0 0.875rem; background: var(--bg-alt); }
   .table.board th { padding: 0.5rem 0; border: 0; font-size: var(--text-2xs); letter-spacing: 0.08em; text-transform: uppercase; }
   .table.board td { padding: 0; border: 0; }
@@ -623,7 +624,6 @@ code {
   .table.board td.score .meter .value { order: 2; min-width: 3.25rem; text-align: right; font-weight: 500; }
 
   /* Key/value tables: each label above its value, at the card's width. */
-  .table.facts { min-width: 0; }
   .table.facts tr { display: block; padding: 0.625rem 0.875rem; border-bottom: 1px solid var(--border); }
   .table.facts tbody tr:last-child { border-bottom: 0; }
   .table.facts th, .table.facts td { display: block; width: auto; padding: 0; border: 0; }
@@ -642,5 +642,5 @@ code {
   .board-hero .kicker { margin: 0; font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.12em; }
   .board-hero h1 { font-family: var(--font-mono); font-size: var(--text-xl); font-weight: 500; line-height: 1.3; letter-spacing: 0; color: var(--text-strong); }
   .board-hero p:not(.kicker) { display: none; }
-  .board-hero p code, .hero p code { white-space: nowrap; }
+  .hero p code { white-space: nowrap; }
 }
