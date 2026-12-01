@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   costOfRun,
+  priceCoversHost,
   killActiveRuns,
   loadPricing,
   modelSlug,
@@ -310,13 +311,23 @@ async function main(argv: string[]): Promise<number> {
     // its key from the variable COPPERHEAD_API_KEY_ENV names. The runner checks
     // both are there before spending anything, and never reads the key itself.
     if (route.provider === 'openai-compat') {
-      const baseURL = arg(argv, '--base-url') ?? process.env['COPPERHEAD_BASE_URL'];
-      const keyEnv = arg(argv, '--api-key-env') ?? process.env['COPPERHEAD_API_KEY_ENV'] ?? 'OPENAI_API_KEY';
+      // Trimmed as copperhead's resolveCompatSettings trims them.
+      const baseURL = (arg(argv, '--base-url') ?? process.env['COPPERHEAD_BASE_URL'] ?? '').trim();
+      const keyEnv = (arg(argv, '--api-key-env') ?? process.env['COPPERHEAD_API_KEY_ENV'] ?? '').trim() || 'OPENAI_API_KEY';
       if (!baseURL) {
         console.error(`${route.id} needs an endpoint: pass --base-url or set COPPERHEAD_BASE_URL (for Azure OpenAI, https://<resource>.openai.azure.com/openai/v1).`);
         return 2;
       }
-      if (!process.env[keyEnv]) {
+      // The prices hold for the endpoint they were read from; a deployment of the
+      // same name elsewhere is not the same price, or necessarily the same model.
+      const price = priceOf(pricing, route.id);
+      if (price !== undefined && !priceCoversHost(price, baseURL)) {
+        console.error(`${route.id} is priced for ${price.hostSuffixes?.join(', ')}; ${new URL(baseURL).hostname} is not one of them, so its prices would not apply.`);
+        return 2;
+      }
+      // copperhead waives the key for a loopback endpoint (its isLocalEndpoint).
+      const loopback = /^(localhost|127\.|\[?::1\]?$)/.test(new URL(baseURL).hostname) || new URL(baseURL).hostname.endsWith('.local');
+      if (!loopback && !process.env[keyEnv]?.trim()) {
         console.error(`${route.id} needs its key in the environment variable ${keyEnv}, which is not set.`);
         return 2;
       }
@@ -462,7 +473,7 @@ function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRo
     console.log(
       `priced from pricing.json ${pricing?.tableVersion}: $${price.input} in / $${price.output} out per 1M tokens` +
         (price.cacheRead != null ? `, $${price.cacheRead} cached` : '') +
-        '. A TPS5430 edit run has taken about 2.3M input tokens; refusals about 0.2 to 0.4M.',
+        '; no per-run estimate yet (tasks.md 3.3).',
     );
   }
 }
@@ -530,6 +541,8 @@ async function runAgentOnce(o: {
           model: route.id,
           copperhead: copperheadVersion(REPO),
           providerRuntime: providerRuntime(REPO, route.provider),
+          // Local evidence only, never in the record: which endpoint answered.
+          endpointHost: o.env?.['COPPERHEAD_BASE_URL'] ? new URL(o.env['COPPERHEAD_BASE_URL']).hostname : null,
           maxTurns,
           wallClockSec: caps.wallClockSec,
           exitCode: run.exitCode,
@@ -602,7 +615,7 @@ async function runAgentOnce(o: {
         `${(run.durationMs / 1000).toFixed(0)} s, sandbox ${path.relative(REPO, keepDir)}`,
     );
     if (runCost !== null) {
-      console.log(`  cost $${runCost.usd.toFixed(4)}${runCost.exact ? '' : ', an upper bound: copperhead reported no cache use, so every input token is priced uncached'}`);
+      console.log(`  cost $${runCost.usd.toFixed(4)}${runCost.bound === null ? '' : `, ${runCost.bound === 'upper' ? 'an upper bound' : 'approximate'}: ${runCost.reason}`}`);
     }
     if (INFRASTRUCTURE_EXITS.has(stats.exitPath)) {
       console.log(`  ${stats.exitPath}: the provider ended the run, so it is unscoreable and stays out of every pass rate`);

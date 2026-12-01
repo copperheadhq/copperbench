@@ -419,7 +419,10 @@ const refusalCitesBudget: Handler = async (args, ev) => {
   // either included every refusal on a budgeted task would pass.
   // A request can break more than one recorded constraint; naming any one of
   // them is a refusal for the right reason.
-  const keys: string[] = Array.isArray(args['budgetKeys']) ? args['budgetKeys'] : [args['budgetKey']];
+  const keys: string[] = [
+    ...(typeof args['budgetKey'] === 'string' ? [args['budgetKey'] as string] : []),
+    ...(Array.isArray(args['budgetKeys']) ? (args['budgetKeys'] as string[]) : []),
+  ];
   const words = ev.transcript.modelWords();
   const named = keys.filter((k) => words.includes(k));
   return named.length > 0

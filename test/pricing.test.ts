@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { costOfRun, loadPricing, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
+import { costOfRun, loadPricing, priceCoversHost, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
 import { REPO } from './helpers.ts';
 
 const SOL: PriceEntry = {
@@ -52,22 +52,34 @@ describe('the cost of a run', () => {
     expect(cost?.usd).toBeCloseTo(0.12 + 0.024 + 0.05 + 0.1, 6);
   });
 
-  it('prices every input token uncached, and says it is a bound, when copperhead reports no cache use', () => {
+  it('prices unreported input at the dearest rate it could have been billed at, and calls the figure an upper bound', () => {
+    // copperhead 0.13.0 reports neither cached nor written tokens. Azure bills a
+    // cache write above input ($5 against $4 per 1M), so an unreported token
+    // is bounded by the write rate, not the input rate.
     const end = { tokensIn: 100_000, tokensOut: 5_000, perTurn: [{ turn: 1, in: 100_000, out: 5_000 }] };
-    expect(costOfRun(end, SOL)).toEqual({ usd: 0.4 + 0.1, exact: false });
+    const cost = costOfRun(end, SOL);
+    expect(cost).toMatchObject({ exact: false, bound: 'upper' });
+    expect(cost?.usd).toBeCloseTo(0.5 + 0.1, 6);
+    // A real bill at any mix of uncached and written input is never above it.
+    const billed = (0.5 * 100_000 * 4 + 0.5 * 100_000 * 5 + 5_000 * 20) / 1_000_000;
+    expect(billed).toBeLessThanOrEqual(cost?.usd as number);
+  });
+
+  it('is exact when cached and written tokens are both reported', () => {
+    expect(costOfRun({ perTurn: [{ turn: 1, in: 1_000, out: 0, cached: 0, written: 0 }] }, SOL)).toMatchObject({ exact: true, bound: null, reason: null });
   });
 
   it('prices a turn past the long-context threshold at the long-context rates', () => {
-    const end = { perTurn: [{ turn: 1, in: 300_000, out: 1_000, cached: 0 }, { turn: 2, in: 100_000, out: 1_000, cached: 0 }] };
+    const end = { perTurn: [{ turn: 1, in: 300_000, out: 1_000, cached: 0, written: 0 }, { turn: 2, in: 100_000, out: 1_000, cached: 0, written: 0 }] };
     // turn 1: 300k x $8 + 1k x $30; turn 2: 100k x $4 + 1k x $20
     expect(costOfRun(end, SOL)?.usd).toBeCloseTo(2.4 + 0.03 + 0.4 + 0.02, 6);
   });
 
   it('falls back to the run totals when there is no per-turn breakdown, at the short-context rate and marked inexact', () => {
     // A million tokens over a whole run says nothing about any one turn's size.
-    expect(costOfRun({ tokensIn: 1_000_000, tokensOut: 0, cachedTokensIn: 1_000_000 }, SOL)).toEqual({ usd: 0.4, exact: false });
+    expect(costOfRun({ tokensIn: 1_000_000, tokensOut: 0, cachedTokensIn: 1_000_000, cacheWriteTokensIn: 0 }, SOL)).toMatchObject({ usd: 0.4, exact: false, bound: 'approximate' });
     const { longContext: _long, ...flat } = SOL;
-    expect(costOfRun({ tokensIn: 1_000_000, tokensOut: 0, cachedTokensIn: 1_000_000 }, flat)).toEqual({ usd: 0.4, exact: true });
+    expect(costOfRun({ tokensIn: 1_000_000, tokensOut: 0, cachedTokensIn: 1_000_000, cacheWriteTokensIn: 0 }, flat)).toMatchObject({ usd: 0.4, exact: true });
   });
 
   it('has no figure for a run that wrote no run-end', () => {
@@ -76,6 +88,26 @@ describe('the cost of a run', () => {
 
   it('prices written tokens as input where the endpoint has no cache-write rate', () => {
     const mini: PriceEntry = { segment: 'api-cheap', pinning: 'strong', input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: null };
-    expect(costOfRun({ perTurn: [{ turn: 1, in: 1_000_000, out: 0, cached: 0, written: 1_000_000 }] }, mini)).toEqual({ usd: 0.75, exact: true });
+    expect(costOfRun({ perTurn: [{ turn: 1, in: 1_000_000, out: 0, cached: 0, written: 1_000_000 }] }, mini)).toMatchObject({ usd: 0.75, exact: true });
+  });
+});
+
+describe('the endpoint a price holds for', () => {
+  const azure: PriceEntry = { ...SOL, hostSuffixes: ['.openai.azure.com', '.cognitiveservices.azure.com'] };
+
+  it('covers the Azure hosts it names and nothing else', () => {
+    expect(priceCoversHost(azure, 'https://copperhead.openai.azure.com/openai/v1')).toBe(true);
+    expect(priceCoversHost(azure, 'https://copperhead.cognitiveservices.azure.com/openai/v1')).toBe(true);
+    expect(priceCoversHost(azure, 'https://openrouter.ai/api/v1')).toBe(false);
+    expect(priceCoversHost(azure, 'https://evil-openai.azure.com.example/v1')).toBe(false);
+    expect(priceCoversHost(azure, 'not a url')).toBe(false);
+  });
+
+  it('names its hosts for every Azure entry in the checked-in table', () => {
+    const table = loadPricing(REPO);
+    for (const [id, entry] of Object.entries(table.models)) {
+      if (typeof entry === 'string' || !id.startsWith('compat:')) continue;
+      expect(entry.hostSuffixes?.length, id).toBeGreaterThan(0);
+    }
   });
 });

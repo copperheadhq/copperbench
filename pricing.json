@@ -10,6 +10,10 @@
       "segment": "api-frontier",
       "pinning": "strong",
       "endpoint": "Azure OpenAI, Global Standard",
+      "hostSuffixes": [
+        ".openai.azure.com",
+        ".cognitiveservices.azure.com"
+      ],
       "modelVersion": "2026-07-09",
       "input": 4.0,
       "output": 20.0,
@@ -29,6 +33,10 @@
       "segment": "api-frontier",
       "pinning": "strong",
       "endpoint": "Azure OpenAI, Global Standard",
+      "hostSuffixes": [
+        ".openai.azure.com",
+        ".cognitiveservices.azure.com"
+      ],
       "modelVersion": "2026-09-03",
       "input": 10.0,
       "output": 50.0,
@@ -48,6 +56,10 @@
       "segment": "api-cheap",
       "pinning": "strong",
       "endpoint": "Azure OpenAI, Global Standard",
+      "hostSuffixes": [
+        ".openai.azure.com",
+        ".cognitiveservices.azure.com"
+      ],
       "modelVersion": "2026-03-17",
       "input": 0.75,
       "output": 4.5,

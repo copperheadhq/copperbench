@@ -52,6 +52,20 @@ export interface PriceEntry {
   cacheWrite?: number | null;
   /** Rates for a turn whose input exceeds `aboveTokens`. */
   longContext?: { aboveTokens: number; input: number; output: number; cacheRead?: number | null; cacheWrite?: number | null };
+  /** Hostname suffixes the prices hold for; a compat run on any other host is refused. */
+  hostSuffixes?: string[];
+}
+
+/** Whether a base URL's host is one the price entry was read for. */
+export function priceCoversHost(price: PriceEntry, baseURL: string): boolean {
+  if (price.hostSuffixes === undefined || price.hostSuffixes.length === 0) return true;
+  let host: string;
+  try {
+    host = new URL(baseURL).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return price.hostSuffixes.some((s) => host === s.replace(/^\./, '') || host.endsWith(s.startsWith('.') ? s : `.${s}`));
 }
 
 export interface PriceTable {
@@ -107,7 +121,16 @@ export function routeOf(model: string, pricing?: PriceTable): ModelRoute | { uns
  * every input token is priced at the uncached rate and `exact` is false: the
  * figure is an upper bound.
  */
-export function costOfRun(runEnd: Record<string, unknown> | undefined, price: PriceEntry): { usd: number; exact: boolean } | null {
+export interface RunCost {
+  usd: number;
+  /** True when every figure the price needs was reported. */
+  exact: boolean;
+  /** Why the figure is not exact; null when it is. */
+  bound: 'upper' | 'approximate' | null;
+  reason: string | null;
+}
+
+export function costOfRun(runEnd: Record<string, unknown> | undefined, price: PriceEntry): RunCost | null {
   if (runEnd === undefined || price.input === null || price.output === null) return null;
   type TurnFigures = { in: number; out: number; cached: number | undefined; written: number | undefined };
   const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -118,19 +141,33 @@ export function costOfRun(runEnd: Record<string, unknown> | undefined, price: Pr
       : [{ in: num(runEnd['tokensIn']) ?? 0, out: num(runEnd['tokensOut']) ?? 0, cached: num(runEnd['cachedTokensIn']), written: num(runEnd['cacheWriteTokensIn']) }];
   let usd = 0;
   // With only run totals, no turn's size is known, so the long-context rates
-  // cannot be applied and the figure is not exact for a model that has them.
-  let exact = perTurn.length > 0 || price.longContext === undefined;
+  // cannot be applied: the figure is approximate, possibly low, for a model
+  // that has them.
+  const totalsOnly = perTurn.length === 0 && price.longContext !== undefined;
+  let unreported = false;
   for (const t of turns) {
     const long = perTurn.length > 0 && price.longContext !== undefined && t.in > price.longContext.aboveTokens ? price.longContext : undefined;
     const rate = { input: long?.input ?? (price.input as number), output: long?.output ?? (price.output as number) };
     const cacheRead = (long ? long.cacheRead : price.cacheRead) ?? rate.input;
     const cacheWrite = (long ? long.cacheWrite : price.cacheWrite) ?? rate.input;
-    if (t.cached === undefined) exact = false;
     const cached = Math.min(t.cached ?? 0, t.in);
     const written = Math.min(t.written ?? 0, t.in - cached);
-    usd += ((t.in - cached - written) * rate.input + cached * cacheRead + written * cacheWrite + t.out * rate.output) / 1_000_000;
+    // Input whose cache treatment was not reported is priced at the dearest
+    // rate it could have been billed at: uncached, or written to the cache
+    // where the endpoint charges writes above input. That keeps the figure a
+    // true upper bound rather than a guess that may land low.
+    const writesUnreported = t.written === undefined && price.cacheWrite != null;
+    if (t.cached === undefined || writesUnreported) unreported = true;
+    const rest = t.in - cached - written;
+    const restRate = writesUnreported ? Math.max(rate.input, cacheWrite) : rate.input;
+    usd += (rest * restRate + cached * cacheRead + written * cacheWrite + t.out * rate.output) / 1_000_000;
   }
-  return { usd: Number(usd.toFixed(6)), exact };
+  const out = (bound: RunCost['bound'], reason: string | null): RunCost => ({ usd: Number(usd.toFixed(6)), exact: bound === null, bound, reason });
+  if (totalsOnly) return out('approximate', 'copperhead gave only run totals, so no turn could be priced at the long-context rates');
+  if (unreported) {
+    return out('upper', 'copperhead did not report how input was served from the prompt cache, so unreported input is priced at the dearest rate it could have been billed at');
+  }
+  return out(null, null);
 }
 
 /** A model id as one path segment of results/<date>/<model>/: `claude-code:claude-opus-5-5` → `claude-code-claude-opus-5-5`. */
