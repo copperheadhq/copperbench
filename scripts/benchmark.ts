@@ -663,7 +663,7 @@ async function runAgentOnce(o: {
     if (runCost !== null) {
       console.log(`  cost $${runCost.usd.toFixed(4)}${runCost.bound === null ? '' : `, ${runCost.bound === 'upper' ? 'an upper bound' : 'approximate'}: ${runCost.reason}`}`);
     }
-    if (INFRASTRUCTURE_EXITS.has(stats.exitPath)) {
+    if (INFRASTRUCTURE_EXITS.has(stats.exitPath) && score.verdict === 'unscoreable') {
       console.log(`  ${stats.exitPath}: the provider ended the run, so it is unscoreable and stays out of every pass rate`);
     }
     return stats.exitPath === 'session-limit' ? 'session-limit' : score.verdict;

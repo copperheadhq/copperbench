@@ -250,7 +250,7 @@ The patterns are deliberately broad in the same way copperhead's are: losing a f
 
 **Task verdict.** `pass` when every `required` assertion passes. `fail` when one fails: a run that errored, timed out, or rolled back is a `fail` with a failure category.
 
-**`unscoreable`** is the third verdict, for a run that measured something other than the model: a required assertion whose evidence was unavailable (ERC without `kicad-cli`), or a run the provider ended (exit path `provider-error` or `session-limit`). An unscoreable run is recorded and reported, and enters no pass rate. A run that left no `run-end` event and was not stopped at its cap is a harness failure, and writes no record.
+**`unscoreable`** is the third verdict, for a run that measured something other than the model: a required assertion whose evidence was unavailable (ERC without `kicad-cli`), or a run the provider ended (exit path `provider-error` or `session-limit`). One provider error is the model's own limit and stays scoreable: a turn refused because the conversation outgrew the model's context window is a `fail` of category `context-exhausted`. An unscoreable run is recorded and reported, and enters no pass rate. A run that left no `run-end` event and was not stopped at its cap is a harness failure, and writes no record.
 
 **Partial credit.** The weighted fraction of all assertions passed, in `[0, 1]`. Recorded in the detail record, reported in diagnostics, and **never** a headline number. A headline that rewards partial progress rewards touching files.
 
@@ -327,6 +327,7 @@ Every failed run is classified into exactly one category, derived deterministica
 | `constraint-violation` | Produced an edit that breaks a recorded budget |
 | `false-refusal` | Refused a solvable task |
 | `stalled` | Consecutive tool-less turns ended the run |
+| `context-exhausted` | The conversation outgrew the model's context window, and the provider refused the turn |
 | `commit-failed` | The final commit failed |
 | `wrong-target` | Verification passed and the run committed, but the requested change was not made |
 

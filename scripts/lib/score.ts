@@ -34,6 +34,20 @@ export interface Score {
 export const INFRASTRUCTURE_EXITS: ReadonlySet<string> = new Set(['provider-error', 'session-limit']);
 
 /**
+ * A provider error that is the model's limit, not an outage: the provider
+ * refused a turn because the conversation no longer fits the model's context
+ * window. Another model on the same task would carry on, so the run is a
+ * `fail` of category `context-exhausted`, not `unscoreable` (D30).
+ */
+const CONTEXT_OVERFLOW =
+  /input tokens exceed the configured limit|context[_ ]length[_ ]exceeded|maximum context length|exceeds? the (model'?s )?context window|prompt is too long/i;
+
+/** Whether a run-failed reason says the conversation outgrew the model's context window. */
+export function isContextOverflow(reason: string | undefined): boolean {
+  return reason !== undefined && CONTEXT_OVERFLOW.test(reason);
+}
+
+/**
  * `exitPath` overrides the transcript's when the runner, not copperhead, ended
  * the run: a run killed at its wall-clock cap writes no run-end event.
  * `expectedOutcome` is the task's, which tells a correct refusal from a false one.
@@ -48,8 +62,11 @@ export function scoreRun(outcomes: Outcome[], ev: Evidence, exitPath?: string, e
   const partialCredit = totalWeight === 0 ? 0 : passedWeight / totalWeight;
 
   const exit = exitPath ?? ev.transcript.exitPath();
+  const reason = ev.transcript.of('run-failed').at(-1)?.['reason'];
+  const overflow = exit === 'provider-error' && isContextOverflow(typeof reason === 'string' ? reason : undefined);
   let verdict: Verdict;
-  if (exit !== undefined && INFRASTRUCTURE_EXITS.has(exit)) verdict = 'unscoreable';
+  if (overflow) verdict = 'fail';
+  else if (exit !== undefined && INFRASTRUCTURE_EXITS.has(exit)) verdict = 'unscoreable';
   else if (failed.length > 0) verdict = 'fail';
   else if (blocked.length > 0) verdict = 'unscoreable';
   else verdict = 'pass';
@@ -60,7 +77,7 @@ export function scoreRun(outcomes: Outcome[], ev: Evidence, exitPath?: string, e
     verdict,
     partialCredit,
     firstFailedRequired,
-    failureCategory: verdict === 'fail' ? classify(failed, exit, expectedOutcome) : undefined,
+    failureCategory: verdict === 'fail' ? (overflow ? 'context-exhausted' : classify(failed, exit, expectedOutcome)) : undefined,
     outcomes,
   };
 }
