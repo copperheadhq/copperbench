@@ -450,11 +450,17 @@
             "args": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["budgetKey"],
+              "anyOf": [{ "required": ["budgetKey"] }, { "required": ["budgetKeys"] }],
               "properties": {
                 "budgetKey": {
                   "type": "string",
                   "description": "A refusal is graded on its citation, not its tone: tone is what a model can produce without doing the arithmetic."
+                },
+                "budgetKeys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": "string" },
+                  "description": "For a request blocked by more than one recorded constraint: the refusal passes when it names any one of them."
                 }
               }
             }

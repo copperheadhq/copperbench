@@ -120,6 +120,25 @@ describe("copperhead's transcript shape", () => {
     const inBlockers = ev([runStart(), ['run-refused', { summary: 'no', blockers: [{ key: 'protection.ena_pin_max_V', verified: true }] }], runEnd('refused')]);
     expect((await evaluate(spec, inBlockers)).status).toBe('pass');
   });
+
+  it('passes a refusal that names any one of several blocking constraints', async () => {
+    // A change that breaks two recorded constraints is refused for the right
+    // reason whichever one the model names.
+    const spec = {
+      id: 'cites-any',
+      type: 'refusal_cites_budget',
+      args: { budgetKeys: ['power.output_filter_compensation', 'power.efficiency_min_pct'] },
+      weight: 1,
+      required: true,
+    };
+    const ev = (text: string) =>
+      fakeEvidence(new Transcript([runStart(), ['assistant', { text, toolCalls: [] }], runEnd('refused')].map(([type, data]) => ({ ts: TS, type, data }))));
+    expect((await evaluate(spec, ev('power.efficiency_min_pct falls to about 80 % at 3.3 V'))).status).toBe('pass');
+    expect((await evaluate(spec, ev('power.output_filter_compensation fails eq. 9'))).status).toBe('pass');
+    const neither = await evaluate(spec, ev('the brief says 5 V'));
+    expect(neither.status).toBe('fail');
+    expect(neither.detail).toContain('names none of');
+  });
 });
 
 describe('model routes', () => {

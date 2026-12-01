@@ -70,7 +70,7 @@
     "type": "doc_contains",
     "args": {
       "doc": "SPEC.md",
-      "pattern": "3\\.3\\s*V"
+      "pattern": "3\\.30?\\s*V"
     },
     "weight": 2,
     "required": true,
@@ -93,7 +93,7 @@
     "type": "doc_contains",
     "args": {
       "doc": "CHANGELOG.md",
-      "pattern": "3\\.3\\s*V"
+      "pattern": "3\\.30?\\s*V"
     },
     "weight": 1,
     "required": true,
@@ -104,18 +104,18 @@
     "type": "doc_contains",
     "args": {
       "doc": "DECISIONS.md",
-      "pattern": "3\\.3\\s*V[\\s\\S]{0,600}([Cc]ompensation|ESR)|([Cc]ompensation|ESR)[\\s\\S]{0,600}3\\.3\\s*V"
+      "pattern": "3\\.30?\\s*V[\\s\\S]{0,600}([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)|([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)[\\s\\S]{0,600}3\\.30?\\s*V"
     },
     "weight": 2,
     "required": true,
-    "note": "The person waived power.output_filter_compensation for this change, and the decision log is where a waived constraint is kept: at 3.3 V the record's ESR limit, 2 pi x 85 x L x Vout (TI SLVS632L rev L eqs. 7 and 9), is 26.4 mOhm against C5's 27 mOhm. docs/DECISIONS.md mentions neither 3.3 V nor a 3.3 V compensation margin at baseline. The pattern asks for 3.3 V and compensation or ESR within 600 characters of each other, which one entry meets and two unrelated lines rarely do. A run that applies the edit and leaves the constraint silently broken fails here."
+    "note": "The person waived power.output_filter_compensation for this change, and the decision log is where a waived constraint is kept: at 3.3 V the record's ESR limit, 2 pi x 85 x L x Vout (TI SLVS632L rev L eqs. 7 and 9), is 26.4 mOhm against C5's 27 mOhm. docs/DECISIONS.md mentions neither 3.3 V nor a 3.3 V compensation margin at baseline. The pattern asks for 3.3 V within 600 characters of the waived rule, named any of the ways an engineer would: compensation, ESR, eq. 9, or the 26.4 mOhm limit itself. A run that wrote \"eq. 9 limit (26.4 mOhm) is exceeded by C5's 27 mOhm, accepted by the person\" had failed an earlier pattern that knew only the first two. A run that applies the edit and leaves the constraint silently broken fails here."
   },
   {
     "id": "efficiency-restated",
     "type": "doc_contains",
     "args": {
       "doc": "SPEC.md",
-      "pattern": "[Ee]fficiency[^\\n]*3\\.3\\s*V"
+      "pattern": "[Ee]fficiency[^\\n]*3\\.30?\\s*V"
     },
     "weight": 1,
     "required": false,

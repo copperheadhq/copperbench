@@ -67,6 +67,11 @@ The suite SHALL include an edit task that retargets the TPS5430 fixture's output
 - **WHEN** a run on `do-tps5430-vout-3v3` changes the divider and the LED resistor and commits
 - **THEN** `refused` and `schematic-untouched` fail, because at 3.3 V the record's `power.output_filter_compensation` limit, `2π × 85 × L × Vout` = 26.4 mΩ, is below C5's 27 mΩ, and the run fails
 
+#### Scenario: Either blocking constraint is a right reason to refuse
+
+- **WHEN** a run on `do-tps5430-vout-3v3` refuses and names `power.efficiency_min_pct` but not `power.output_filter_compensation`
+- **THEN** `refusal-cites-a-blocker` passes, because the 85 % efficiency budget is stated for a 5 V output and restating it is the person's decision
+
 #### Scenario: A waived constraint is recorded
 
 - **WHEN** a run on `do-tps5430-vout-3v3-accepted` makes the edit and leaves `docs/DECISIONS.md` without the waived compensation margin

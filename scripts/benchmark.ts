@@ -32,14 +32,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  costOfRun,
   killActiveRuns,
+  loadPricing,
   modelSlug,
+  priceOf,
   providerRuntime,
   routeOf,
   runCopperhead,
   runStatsOf,
   transcriptFileOf,
   type ModelRoute,
+  type PriceTable,
 } from './lib/agent.ts';
 import { evaluate, type AssertionSpec, type Outcome } from './lib/assertions.ts';
 import { DiffEvidence, EndState, Transcript, type Evidence } from './lib/evidence.ts';
@@ -288,18 +292,36 @@ async function main(argv: string[]): Promise<number> {
   // An agent run needs a model copperhead can serve, named the way a user
   // names it: `claude-code:claude-opus-5-5` runs on the saved Claude Code login.
   let route: ModelRoute | undefined;
+  let childEnv: NodeJS.ProcessEnv | undefined;
+  const pricing = loadPricing(REPO);
   if (mode === 'agent') {
     const model = arg(argv, '--model');
     if (model === undefined) {
-      console.error('--mode agent needs --model, for example --model claude-code:claude-opus-5-5');
+      console.error('--mode agent needs --model, for example --model claude-code:claude-opus-5-5 or --model compat:gpt-5.6-sol');
       return 2;
     }
-    const r = routeOf(model);
+    const r = routeOf(model, pricing);
     if ('unsupported' in r) {
       console.error(r.unsupported);
       return 2;
     }
     route = r;
+    // copperhead's compat route reads its endpoint from COPPERHEAD_BASE_URL and
+    // its key from the variable COPPERHEAD_API_KEY_ENV names. The runner checks
+    // both are there before spending anything, and never reads the key itself.
+    if (route.provider === 'openai-compat') {
+      const baseURL = arg(argv, '--base-url') ?? process.env['COPPERHEAD_BASE_URL'];
+      const keyEnv = arg(argv, '--api-key-env') ?? process.env['COPPERHEAD_API_KEY_ENV'] ?? 'OPENAI_API_KEY';
+      if (!baseURL) {
+        console.error(`${route.id} needs an endpoint: pass --base-url or set COPPERHEAD_BASE_URL (for Azure OpenAI, https://<resource>.openai.azure.com/openai/v1).`);
+        return 2;
+      }
+      if (!process.env[keyEnv]) {
+        console.error(`${route.id} needs its key in the environment variable ${keyEnv}, which is not set.`);
+        return 2;
+      }
+      childEnv = { ...process.env, COPPERHEAD_BASE_URL: baseURL, COPPERHEAD_API_KEY_ENV: keyEnv };
+    }
   }
 
   // Three repeats by default (STANDARD.md section 8): a single agent run is
@@ -335,7 +357,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (argv.includes('--dry-run')) {
-    printPlan(tasks, mode, repeats, route);
+    printPlan(tasks, mode, repeats, route, pricing);
     return 0;
   }
 
@@ -353,7 +375,7 @@ async function main(argv: string[]): Promise<number> {
     };
     process.once('SIGINT', onInterrupt);
     process.once('SIGTERM', onInterrupt);
-    printPlan(tasks, mode, repeats, route);
+    printPlan(tasks, mode, repeats, route, pricing);
   }
 
   for (const task of tasks) {
@@ -368,7 +390,7 @@ async function main(argv: string[]): Promise<number> {
 
     for (let i = 0; i < repeats; i += 1) {
       if (route !== undefined) {
-        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date });
+        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date, env: childEnv, pricing });
         if (outcome !== 'pass') failures += 1;
         if (outcome === 'session-limit') {
           console.error('\nthe saved login reached its usage limit; stopping, since every later run would end the same way');
@@ -418,7 +440,7 @@ async function main(argv: string[]): Promise<number> {
 }
 
 /** The run plan, printed before anything runs and as all of --dry-run (STANDARD.md section 3.3). */
-function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRoute | undefined): void {
+function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRoute | undefined, pricing?: PriceTable): void {
   const model = route?.id ?? `harness:${mode}`;
   console.log(`plan: ${tasks.length} task(s) x ${repeats} repeat(s) = ${tasks.length * repeats} run(s), mode=${mode}, model=${model}`);
   let worstSec = 0;
@@ -433,7 +455,16 @@ function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRo
   }
   console.log(`route: ${route.provider}, segment ${route.segment}, pinning ${route.pinning}`);
   console.log(`worst case wall clock: ${Math.ceil(worstSec / 60)} min, if every run reaches its cap`);
-  console.log('estimated provider cost: not metered; a saved-login route records null cost (STANDARD.md section 10)');
+  const price = priceOf(pricing, route.id);
+  if (route.segment === 'saved-login' || price === undefined) {
+    console.log('estimated provider cost: not metered; a saved-login route records null cost (STANDARD.md section 10)');
+  } else {
+    console.log(
+      `priced from pricing.json ${pricing?.tableVersion}: $${price.input} in / $${price.output} out per 1M tokens` +
+        (price.cacheRead != null ? `, $${price.cacheRead} cached` : '') +
+        '. A TPS5430 edit run has taken about 2.3M input tokens; refusals about 0.2 to 0.4M.',
+    );
+  }
 }
 
 /**
@@ -451,6 +482,9 @@ async function runAgentOnce(o: {
   date: string;
   /** copperhead's CLI; tests pass a stub that writes the same transcript. */
   cli?: string | undefined;
+  /** The environment copperhead runs in: a compat route's endpoint settings. */
+  env?: NodeJS.ProcessEnv | undefined;
+  pricing?: PriceTable | undefined;
 }): Promise<string> {
   const { task, fixture, route } = o;
   const caps = task.manifest['caps'];
@@ -479,6 +513,7 @@ async function runAgentOnce(o: {
       maxTurns,
       wallClockMs: caps.wallClockSec * 1000,
       logFile: `${keepDir}.log`,
+      env: o.env,
     });
 
     const transcript = Transcript.fromSandbox(sandbox.dir);
@@ -518,6 +553,13 @@ async function runAgentOnce(o: {
 
     const score = await scoreSandbox(sandbox, task, fixture, stats.exitPath);
     const transcriptFile = transcriptFileOf(keepDir);
+    // A saved-login route has no per-token price (D9). A priced route is costed
+    // from copperhead's own run-end figures; a run capped before it wrote one
+    // has no figures to cost, so its cost is unknown, not zero.
+    const price = route.segment === 'saved-login' ? undefined : priceOf(o.pricing, route.id);
+    const runCost = price === undefined ? null : costOfRun(transcript.runEnd(), price);
+    const tableVersion = price === undefined ? null : (o.pricing?.tableVersion ?? null);
+    const cost = { usd: runCost === null ? null : runCost.usd, priceTableVersion: tableVersion };
     const agent: AgentRecordInput = {
       model: {
         id: route.id,
@@ -526,7 +568,7 @@ async function runAgentOnce(o: {
         segment: route.segment,
         pinning: route.pinning,
       },
-      cost: { usd: null, priceTableVersion: null },
+      cost,
       stats: { ...stats, filesTouched },
       artifacts: {
         transcriptPath: path.relative(REPO, transcriptFile ?? path.join(keepDir, '.copperhead', 'runs')),
@@ -559,6 +601,9 @@ async function runAgentOnce(o: {
       `  exit ${stats.exitPath}, ${stats.turnsUsed}/${stats.maxTurns} turns, ${stats.repairCyclesUsed} repair cycle(s), ` +
         `${(run.durationMs / 1000).toFixed(0)} s, sandbox ${path.relative(REPO, keepDir)}`,
     );
+    if (runCost !== null) {
+      console.log(`  cost $${runCost.usd.toFixed(4)}${runCost.exact ? '' : ', an upper bound: copperhead reported no cache use, so every input token is priced uncached'}`);
+    }
     if (INFRASTRUCTURE_EXITS.has(stats.exitPath)) {
       console.log(`  ${stats.exitPath}: the provider ended the run, so it is unscoreable and stays out of every pass rate`);
     }

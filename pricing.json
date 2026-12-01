@@ -1,37 +1,82 @@
 {
-  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. VERIFY against each provider's current pricing page before the first published matrix: these entries are placeholders pending task 1.4.",
-  "tableVersion": "0.0.0-unverified",
-  "effectiveDate": "1970-01-01",
+  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. Each entry is keyed by the model id the runner passes to copperhead and names the endpoint whose prices it carries. Azure prices come from the public Azure Retail Prices API (prices.azure.com) for the Global Standard deployment type, which is priced the same in every region. Input above longContext.aboveTokens in one turn is priced at the longContext rates. Azure's pricing page does not state that threshold for GPT-5.6 or GPT-6; 272,000 is GPT-5.4's published boundary, assumed here and marked so. copperhead 0.13.0 does not report how much input its provider served from the prompt cache, so a run under it is costed with every input token at the uncached rate: an upper bound. A copperhead that reports cachedTokensIn and cacheWriteTokensIn (copperhead#536) makes the figure exact.",
+  "tableVersion": "1.0.0",
+  "effectiveDate": "2026-12-01",
   "currency": "USD",
   "unit": "per-1M-tokens",
   "models": {
     "$comment": "segment: api-frontier | api-cheap | open-weight-hosted | open-weight-self-hosted | saved-login",
-    "example-api-frontier": {
+    "compat:gpt-5.6-sol": {
       "segment": "api-frontier",
       "pinning": "strong",
-      "input": null,
-      "output": null,
-      "cacheRead": null,
-      "cacheWrite": null
+      "endpoint": "Azure OpenAI, Global Standard",
+      "modelVersion": "2026-07-09",
+      "input": 4.0,
+      "output": 20.0,
+      "cacheRead": 0.4,
+      "cacheWrite": 5.0,
+      "longContext": {
+        "aboveTokens": 272000,
+        "thresholdAssumed": true,
+        "input": 8.0,
+        "output": 30.0,
+        "cacheRead": 0.8,
+        "cacheWrite": 10.0
+      },
+      "source": "Azure Retail Prices API (prices.azure.com/api/retail/prices), meters \"5.6 sol ShortCo|LongCo Inp|Opt|Cd Inp|Cd Wr ... Std Gl 1M Tokens\", effective 2026-09-01, read 2026-12-01"
     },
-    "example-api-cheap": {
+    "compat:gpt-6-astra": {
+      "segment": "api-frontier",
+      "pinning": "strong",
+      "endpoint": "Azure OpenAI, Global Standard",
+      "modelVersion": "2026-09-03",
+      "input": 10.0,
+      "output": 50.0,
+      "cacheRead": 1.0,
+      "cacheWrite": 12.5,
+      "longContext": {
+        "aboveTokens": 272000,
+        "thresholdAssumed": true,
+        "input": 20.0,
+        "output": 75.0,
+        "cacheRead": 2.0,
+        "cacheWrite": 25.0
+      },
+      "source": "Azure Retail Prices API (prices.azure.com/api/retail/prices), meters \"6-astra ShortCo|LongCo Inp|Opt|Cd Inp|Cd Wr ... Std Gl 1M Tokens\", effective 2026-09-01, read 2026-12-01"
+    },
+    "compat:gpt-5.4-mini": {
       "segment": "api-cheap",
       "pinning": "strong",
-      "input": null,
-      "output": null
-    },
-    "example-open-weight-hosted": {
-      "segment": "open-weight-hosted",
-      "pinning": "strong",
-      "input": null,
-      "output": null
+      "endpoint": "Azure OpenAI, Global Standard",
+      "modelVersion": "2026-03-17",
+      "input": 0.75,
+      "output": 4.5,
+      "cacheRead": 0.075,
+      "cacheWrite": null,
+      "source": "Azure Retail Prices API, meters \"5.4 mini Inp|Opt|cd Inp Gl 1M Tokens\", effective 2026-03-01, read 2026-12-01; no cache-write meter, so written tokens are priced as input"
     }
   },
   "nullCostRoutes": {
     "$comment": "Routes that report null cost by rule, never by omission. Their records carry pinning where noted and render in a separate table.",
-    "codex": { "segment": "saved-login", "pinning": "weak", "reason": "saved ChatGPT login; token accounting and model identity not controlled by copperhead" },
-    "claude-code": { "segment": "saved-login", "pinning": "weak", "reason": "saved Claude Code login; underlying model may change under the login" },
-    "cursor": { "segment": "saved-login", "pinning": "weak", "reason": "saved Cursor login; underlying model may change under the login" },
-    "self-hosted": { "segment": "open-weight-self-hosted", "pinning": "strong", "reason": "the honest cost unit is GPU-hours, not tokens; tokens are retained, USD is null" }
+    "codex": {
+      "segment": "saved-login",
+      "pinning": "weak",
+      "reason": "saved ChatGPT login; token accounting and model identity not controlled by copperhead"
+    },
+    "claude-code": {
+      "segment": "saved-login",
+      "pinning": "weak",
+      "reason": "saved Claude Code login; underlying model may change under the login"
+    },
+    "cursor": {
+      "segment": "saved-login",
+      "pinning": "weak",
+      "reason": "saved Cursor login; underlying model may change under the login"
+    },
+    "self-hosted": {
+      "segment": "open-weight-self-hosted",
+      "pinning": "strong",
+      "reason": "the honest cost unit is GPU-hours, not tokens; tokens are retained, USD is null"
+    }
   }
 }

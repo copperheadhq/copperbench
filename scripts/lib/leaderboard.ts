@@ -234,6 +234,20 @@ export interface Row {
   copperheadVersions: string[];
   latestDate: string;
   records: number;
+  /** costUsd / runs: what one attempt cost, for context; costPerPass is the headline. */
+  costPerTask: number | null;
+  /** Runs in the row that carry a cost, for telling an uncosted route from a partly costed one. */
+  costedRuns: number;
+  /** Mean wall clock per scoreable run (pass or fail), from the record's run.durationMs. */
+  meanDurationMs: number | null;
+  /** Mean output tokens per scoreable run, from the run-end stats; null when none recorded them. */
+  meanTokensOut: number | null;
+  /**
+   * Fewest records any task in the row has. Counted, not read from the repeat
+   * index, which restarts in each dated results directory. A row whose minimum
+   * is 1 rests on a single run of some task (STANDARD.md section 8).
+   */
+  minRunsPerTask: number;
 }
 
 function segmentOf(rec: LoadedRecord): Segment | null {
@@ -255,57 +269,83 @@ function costOf(rec: LoadedRecord): number | null {
  */
 export function aggregate(records: LoadedRecord[]): Record<Tier, Row[]> {
   const out: Record<Tier, Row[]> = { simple: [], medium: [], hard: [] };
+  for (const tier of TIERS) out[tier] = rowsFor(records.filter((r) => r.record.task.tier === tier));
+  return out;
+}
 
-  for (const tier of TIERS) {
-    const byRoute = new Map<string, LoadedRecord[]>();
-    for (const rec of records) {
-      if (isHarness(rec) || rec.record.task.tier !== tier) continue;
-      const model = rec.record.model?.id ?? rec.record.run.model;
-      const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}`;
-      byRoute.set(key, [...(byRoute.get(key) ?? []), rec]);
-    }
+/**
+ * The all-task table the home page leads with: every agent run of every task
+ * in one row per model and route, each run weighted equally. The per-tier
+ * tables keep the breakdown the standard requires.
+ */
+export function aggregateOverall(records: LoadedRecord[]): Row[] {
+  return rowsFor(records);
+}
 
-    for (const recs of byRoute.values()) {
-      const first = recs[0] as LoadedRecord;
-      const model = first.record.model?.id ?? first.record.run.model;
-      const passes = recs.filter((r) => r.record.verdict === 'pass').length;
-      const fails = recs.filter((r) => r.record.verdict === 'fail').length;
-      const unscoreable = recs.filter((r) => r.record.verdict === 'unscoreable').length;
-      const scoreable = passes + fails;
+function mean(xs: number[]): number | null {
+  return xs.length === 0 ? null : xs.reduce((a, x) => a + x, 0) / xs.length;
+}
 
-      const costs = recs.map(costOf);
-      const costUsd = costs.every((c): c is number => c !== null) ? costs.reduce((a, c) => a + c, 0) : null;
-
-      out[tier].push({
-        model,
-        segment: segmentOf(first),
-        pinning: first.record.model?.pinning ?? null,
-        runs: recs.length,
-        passes,
-        fails,
-        unscoreable,
-        strictPassRate: scoreable === 0 ? null : passes / scoreable,
-        costUsd,
-        costPerPass: costUsd === null || passes === 0 ? null : costUsd / passes,
-        repeats: Math.max(...recs.map((r) => r.record.run.repeat)),
-        tasks: [...new Set(recs.map((r) => r.record.task.id))].sort(),
-        copperheadVersions: [...new Set(recs.map((r) => r.record.comparability.copperheadVersion))].sort(),
-        latestDate: recs.map((r) => r.date).sort().at(-1) ?? '',
-        records: recs.length,
-      });
-    }
-
-    // Best pass rate first; among equals, cheapest pass first; unknowns last.
-    out[tier].sort(
-      (a, b) =>
-        (b.strictPassRate ?? -1) - (a.strictPassRate ?? -1) ||
-        (a.costPerPass ?? Infinity) - (b.costPerPass ?? Infinity) ||
-        a.model.localeCompare(b.model) ||
-        (a.segment ?? '').localeCompare(b.segment ?? ''),
-    );
+function rowsFor(records: LoadedRecord[]): Row[] {
+  const byRoute = new Map<string, LoadedRecord[]>();
+  for (const rec of records) {
+    if (isHarness(rec)) continue;
+    const model = rec.record.model?.id ?? rec.record.run.model;
+    const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}`;
+    byRoute.set(key, [...(byRoute.get(key) ?? []), rec]);
   }
 
-  return out;
+  const rows: Row[] = [];
+  for (const recs of byRoute.values()) {
+    const first = recs[0] as LoadedRecord;
+    const model = first.record.model?.id ?? first.record.run.model;
+    const passes = recs.filter((r) => r.record.verdict === 'pass').length;
+    const fails = recs.filter((r) => r.record.verdict === 'fail').length;
+    const unscoreable = recs.filter((r) => r.record.verdict === 'unscoreable').length;
+    const scoreable = passes + fails;
+
+    const costs = recs.map(costOf);
+    const costUsd = costs.every((c): c is number => c !== null) ? costs.reduce((a, c) => a + c, 0) : null;
+    // Time and tokens describe the runs the score counts: an unscoreable run
+    // measured the provider or the environment, not the model (D24).
+    const scored = recs.filter((r) => r.record.verdict === 'pass' || r.record.verdict === 'fail');
+    const tokensOut = scored.map((r) => r.record.stats?.tokensOut).filter((t): t is number => typeof t === 'number');
+    const perTask = new Map<string, number>();
+    for (const r of recs) perTask.set(r.record.task.id, (perTask.get(r.record.task.id) ?? 0) + 1);
+
+    rows.push({
+      model,
+      segment: segmentOf(first),
+      pinning: first.record.model?.pinning ?? null,
+      runs: recs.length,
+      passes,
+      fails,
+      unscoreable,
+      strictPassRate: scoreable === 0 ? null : passes / scoreable,
+      costUsd,
+      costPerPass: costUsd === null || passes === 0 ? null : costUsd / passes,
+      repeats: Math.max(...recs.map((r) => r.record.run.repeat)),
+      tasks: [...new Set(recs.map((r) => r.record.task.id))].sort(),
+      copperheadVersions: [...new Set(recs.map((r) => r.record.comparability.copperheadVersion))].sort(),
+      latestDate: recs.map((r) => r.date).sort().at(-1) ?? '',
+      records: recs.length,
+      costPerTask: costUsd === null ? null : costUsd / recs.length,
+      costedRuns: costs.filter((c) => c !== null).length,
+      meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
+      meanTokensOut: mean(tokensOut),
+      minRunsPerTask: Math.min(...perTask.values()),
+    });
+  }
+
+  // Best pass rate first; among equals, cheapest pass first; unknowns last.
+  rows.sort(
+    (a, b) =>
+      (b.strictPassRate ?? -1) - (a.strictPassRate ?? -1) ||
+      (a.costPerPass ?? Infinity) - (b.costPerPass ?? Infinity) ||
+      a.model.localeCompare(b.model) ||
+      (a.segment ?? '').localeCompare(b.segment ?? ''),
+  );
+  return rows;
 }
 
 export interface HarnessCell {
@@ -363,6 +403,8 @@ export interface Leaderboard {
     dates: string[];
   };
   tiers: Record<Tier, Row[]>;
+  /** Every task together, one row per model and route (aggregateOverall). */
+  overall: Row[];
   incomparable: Array<{ relPath: string; model: string; task: string; reasons: string[] }>;
   harness: HarnessRow[];
 }
@@ -385,6 +427,7 @@ export function buildLeaderboard(repoRoot: string, resultsDir: string): Leaderbo
       dates: [...new Set(records.map((r) => r.date))].sort(),
     },
     tiers: aggregate(comparable),
+    overall: aggregateOverall(comparable),
     incomparable: incomparable
       .map(({ rec, reasons }) => ({ relPath: rec.relPath, model: rec.record.run.model, task: rec.record.task.id, reasons }))
       .sort((a, b) => a.relPath.localeCompare(b.relPath)),

@@ -42,20 +42,95 @@ export interface ModelRoute {
  */
 const SAVED_LOGIN = ['claude-code', 'codex', 'cursor'] as const;
 
+/** One priced model in pricing.json (STANDARD.md section 10), USD per 1M tokens. */
+export interface PriceEntry {
+  segment: Segment;
+  pinning: 'strong' | 'weak';
+  input: number | null;
+  output: number | null;
+  cacheRead?: number | null;
+  cacheWrite?: number | null;
+  /** Rates for a turn whose input exceeds `aboveTokens`. */
+  longContext?: { aboveTokens: number; input: number; output: number; cacheRead?: number | null; cacheWrite?: number | null };
+}
+
+export interface PriceTable {
+  tableVersion: string;
+  models: Record<string, PriceEntry | string>;
+}
+
+/** pricing.json as the runner reads it. */
+export function loadPricing(repoRoot: string): PriceTable {
+  return JSON.parse(readFileSync(path.join(repoRoot, 'pricing.json'), 'utf8')) as PriceTable;
+}
+
+/** The price entry for a model id, or undefined when the table has none (or only a comment). */
+export function priceOf(pricing: PriceTable | undefined, model: string): PriceEntry | undefined {
+  const row = pricing?.models[model];
+  return row !== undefined && typeof row !== 'string' ? row : undefined;
+}
+
 /**
- * How a model id routes, or why the runner cannot run it yet. Direct API and
- * open-weight routes need cost from pricing.json (tasks.md 3.3), and a record
- * without its cost would sit in the wrong table, so they are refused rather
- * than run uncosted.
+ * How a model id routes, or why the runner cannot run it.
+ *
+ * - Saved-login routes (`claude-code:<id>`, `codex:<id>`, `cursor:<id>`) run
+ *   on the machine's login and record null cost.
+ * - `compat:<id>` is copperhead's OpenAI-compatible route, which reaches Azure
+ *   OpenAI and other hosted endpoints through COPPERHEAD_BASE_URL. It runs only
+ *   when pricing.json prices that exact id, because an uncosted API record
+ *   would sit in the wrong table (D9); the entry names its segment and pinning.
+ * - Anything else, a direct API id among them, is refused until it is priced
+ *   and routed (tasks.md 3.3).
  */
-export function routeOf(model: string): ModelRoute | { unsupported: string } {
+export function routeOf(model: string, pricing?: PriceTable): ModelRoute | { unsupported: string } {
   const prefix = SAVED_LOGIN.find((p) => model === p || model.startsWith(`${p}:`));
   if (prefix !== undefined) return { id: model, provider: prefix, segment: 'saved-login', pinning: 'weak' };
+  if (model.startsWith('compat:') && model.length > 'compat:'.length) {
+    const price = priceOf(pricing, model);
+    if (price === undefined || price.input === null || price.output === null) {
+      return { unsupported: `${model} has no price in pricing.json; add an entry with its endpoint's per-token prices before running it.` };
+    }
+    return { id: model, provider: 'openai-compat', segment: price.segment, pinning: price.pinning };
+  }
   return {
     unsupported:
-      `${model} is not a saved-login route (${SAVED_LOGIN.map((p) => `${p}:<id>`).join(', ')}). ` +
-      'Direct API and open-weight routes need their cost from pricing.json, which is not wired yet (tasks.md 3.3).',
+      `${model} is neither a saved-login route (${SAVED_LOGIN.map((p) => `${p}:<id>`).join(', ')}) nor a priced compat:<id> route. ` +
+      'Direct API routes need their own routing and cost from pricing.json, which is not wired yet (tasks.md 3.3).',
   };
+}
+
+/**
+ * A run's cost from copperhead's run-end figures and one price entry. Each
+ * turn is priced on its own, so a turn whose input crosses the long-context
+ * threshold pays the long-context rates. Cached and written tokens are a
+ * subset of input; where copperhead did not report them (0.13.0 never does),
+ * every input token is priced at the uncached rate and `exact` is false: the
+ * figure is an upper bound.
+ */
+export function costOfRun(runEnd: Record<string, unknown> | undefined, price: PriceEntry): { usd: number; exact: boolean } | null {
+  if (runEnd === undefined || price.input === null || price.output === null) return null;
+  type TurnFigures = { in: number; out: number; cached: number | undefined; written: number | undefined };
+  const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const perTurn = Array.isArray(runEnd['perTurn']) ? (runEnd['perTurn'] as Array<Record<string, unknown>>) : [];
+  const turns: TurnFigures[] =
+    perTurn.length > 0
+      ? perTurn.map((t) => ({ in: num(t['in']) ?? 0, out: num(t['out']) ?? 0, cached: num(t['cached']), written: num(t['written']) }))
+      : [{ in: num(runEnd['tokensIn']) ?? 0, out: num(runEnd['tokensOut']) ?? 0, cached: num(runEnd['cachedTokensIn']), written: num(runEnd['cacheWriteTokensIn']) }];
+  let usd = 0;
+  // With only run totals, no turn's size is known, so the long-context rates
+  // cannot be applied and the figure is not exact for a model that has them.
+  let exact = perTurn.length > 0 || price.longContext === undefined;
+  for (const t of turns) {
+    const long = perTurn.length > 0 && price.longContext !== undefined && t.in > price.longContext.aboveTokens ? price.longContext : undefined;
+    const rate = { input: long?.input ?? (price.input as number), output: long?.output ?? (price.output as number) };
+    const cacheRead = (long ? long.cacheRead : price.cacheRead) ?? rate.input;
+    const cacheWrite = (long ? long.cacheWrite : price.cacheWrite) ?? rate.input;
+    if (t.cached === undefined) exact = false;
+    const cached = Math.min(t.cached ?? 0, t.in);
+    const written = Math.min(t.written ?? 0, t.in - cached);
+    usd += ((t.in - cached - written) * rate.input + cached * cacheRead + written * cacheWrite + t.out * rate.output) / 1_000_000;
+  }
+  return { usd: Number(usd.toFixed(6)), exact };
 }
 
 /** A model id as one path segment of results/<date>/<model>/: `claude-code:claude-opus-5-5` → `claude-code-claude-opus-5-5`. */

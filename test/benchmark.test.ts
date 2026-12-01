@@ -289,7 +289,7 @@ describe('the runner refuses what it cannot honestly do', () => {
     // A direct API route would need its cost from pricing.json, which is not
     // wired; running it uncosted would put its record in the wrong table.
     const api = runCli(['--mode', 'agent', '--model', 'gpt-5', '--dry-run']);
-    expect(api.out).toContain('not a saved-login route');
+    expect(api.out).toContain('neither a saved-login route');
     expect(api.code).toBe(2);
   });
 
