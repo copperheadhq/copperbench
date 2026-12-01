@@ -82,7 +82,7 @@ const TIER_BLURB: Record<Tier, string> = {
           Gemini models on Vertex AI are priced but carry no cost yet. Vertex reports a model's thinking tokens outside
           <code>completion_tokens</code> and bills them as output, and the copperhead release these runs used counts only
           <code>completion_tokens</code>, so any figure computed from its token counts would be too low. Their runs record no cost
-          until a copperhead release counts thinking tokens.
+          until a copperhead release counts thinking tokens, and the output tokens shown for them leave thinking out.
         </p>
       </section>
 
