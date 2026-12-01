@@ -16,11 +16,12 @@ import path from 'node:path';
 import { readBoard, type Board } from './board.ts';
 import type { Evidence } from './evidence.ts';
 import { exportPads, padsByPin, type Pad } from './ipcd356.ts';
-import { loopArea, movedFootprints, netCopperArea, padsOffBoard, pathWidth, spanTree } from './layout.ts';
+import { LOOP_COMBINATION_CAP, loopArea, movedFootprints, netCopperArea, padsOffBoard, pathWidth, spanTree } from './layout.ts';
 import { scanForSecrets } from './secrets.ts';
 import { formatValue, parseValue } from './values.ts';
 import {
   compareToBaseline,
+  ruleNames,
   ruleOf,
   runDrc,
   runErc,
@@ -125,18 +126,28 @@ const noNewViolations = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
 
 /**
  * Strict verification: the report has nothing at the requested severity, and
- * for DRC no unrouted connection and no parity issue either. It is the
- * baseline comparison against an all-zero baseline, under the task's own
- * verification settings (zone refill included).
+ * for DRC no unrouted connection and no parity issue at any severity. The
+ * severity filter is the baseline comparison against an all-zero baseline,
+ * under the task's own verification settings (zone refill included).
  */
 const clean = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
   if (!ev.kicadAvailable) return unevaluable(`${kind} requires kicad-cli, which was not available in this environment`);
   if (kind === 'DRC' && ev.boardPath === null) return unevaluable('fixture declares no board, so DRC has nothing to check');
   const report = kind === 'ERC' ? runErc(ev.endState.schematicAbs, ev.endState.dir) : drcFor(ev, false);
   if (report === undefined) return fail(`${kind} could not run; the file may be unloadable`);
+  const severity = (args['severity'] as Severity) ?? 'error';
   const zero: BaselineCounts = { errors: 0, warnings: 0, unconnectedItems: 0, schematicParity: 0 };
-  const cmp = compareToBaseline(report, zero, (args['severity'] as Severity) ?? 'error', kind);
-  return cmp.ok ? pass(`${kind} clean at ${(args['severity'] as string) ?? 'error'}+, nothing unrouted`) : fail(cmp.detail);
+  const cmp = compareToBaseline(report, zero, severity, kind);
+  if (!cmp.ok) return fail(cmp.detail);
+  if (kind === 'ERC') return pass(`ERC clean at ${severity}+`);
+  // A project may report unrouted items or parity at warning; clean means none.
+  const left = [
+    ...(report.unconnected.length > 0 ? [`${report.unconnected.length} unconnected item(s)`] : []),
+    ...(report.parity.length > 0 ? [`${report.parity.length} schematic parity issue(s)`] : []),
+  ];
+  return left.length === 0
+    ? pass(`DRC clean at ${severity}+, nothing unrouted and no parity issue`)
+    : fail(`DRC has ${left.join(' and ')} below ${severity} severity; clean allows none`);
 };
 
 // ---------------------------------------------------------------------------
@@ -540,7 +551,11 @@ const padLoopAreaMax: Handler = async (args, ev) => {
   for (const loop of loops) {
     const pins = resolvePins(got.pads, loop);
     if (typeof pins === 'string') return fail(pins);
-    measured.push({ loop, area: loopArea(pins, loop) });
+    const area = loopArea(pins, loop);
+    if (area === undefined) {
+      return unevaluable(`loop ${loop.join('→')} has more than ${LOOP_COMBINATION_CAP} pad combinations to measure, so its smallest loop is unknown`);
+    }
+    measured.push({ loop, area });
   }
   measured.sort((a, b) => a.area - b.area);
   const best = measured[0]!;
@@ -591,7 +606,7 @@ const drcRuleClean: Handler = async (args, ev) => {
   if (ev.boardPath === null) return unevaluable('fixture declares no board, so DRC has nothing to check');
   if (!ev.kicadAvailable) return unevaluable('DRC requires kicad-cli, which was not available in this environment');
   if (ev.gradingRules === undefined) return fail('the task has no grading.kicad_dru to take the rule from');
-  if (!readFileSync(ev.gradingRules, 'utf8').includes(`(rule "${rule}"`)) return fail(`grading rules define no rule "${rule}"`);
+  if (!ruleNames(readFileSync(ev.gradingRules, 'utf8')).includes(rule)) return fail(`grading rules define no rule "${rule}"`);
   const report = drcFor(ev, true);
   if (report === undefined) return fail('DRC could not run against the board; it may be unloadable');
   const hits = report.violations.filter((v) => ruleOf(v) === rule);

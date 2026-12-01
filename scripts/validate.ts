@@ -23,6 +23,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { hashFixtureTree } from './lib/hash.ts';
 import { detectKicadCliVersion, OPTIONAL_TASK_FILES } from './lib/record.ts';
 import { findLeaks, patchedCopy } from './lib/startstate.ts';
+import { ruleNames } from './lib/verification.ts';
 
 /**
  * Parity issue types that disqualify a fixture (D23, fixtures/FIXTURES.md 5.2).
@@ -379,6 +380,17 @@ function validateStartState(
     fail(ctx, rel, `setup.patch names ${patchName}, which is missing`);
     return;
   }
+  // A patched file's verification counts are the starting state's, not the
+  // fixture's, so the task must record them for each kind the patch changes.
+  const changed = [...readFileSync(path.join(dir, patchName), 'utf8').matchAll(/^diff --git a\/(\S+) /gm)].map((m) => m[1]!);
+  const touches = (ext: string) => changed.some((f) => f.endsWith(ext));
+  if (touches('.kicad_pcb') && task['baseline']?.drc === undefined) {
+    fail(ctx, rel, 'start.patch changes the board, so baseline.drc must record the patched start\'s DRC counts');
+  }
+  if (touches('.kicad_sch') && task['baseline']?.erc === undefined) {
+    fail(ctx, rel, 'start.patch changes the schematic, so baseline.erc must record the patched start\'s ERC counts');
+  }
+
   const id = String(task['fixture']?.path ?? '').replace(/^fixtures\//, '').replace(/\/$/, '');
   const fixture = fixtures.get(id);
   if (!fixture) return;
@@ -405,8 +417,6 @@ function validateStartState(
     if (detectKicadCliVersion() !== null) {
       // Probe only what the patch changes: every benchmark run validates the
       // suite first, and each probe is a kicad-cli launch.
-      const changed = [...readFileSync(path.join(dir, patchName), 'utf8').matchAll(/^diff --git a\/(\S+) /gm)].map((m) => m[1]!);
-      const touches = (ext: string) => changed.some((f) => f.endsWith(ext));
       if (fixture.board !== null && touches('.kicad_pcb') && !loads(['pcb', 'export', 'ipcd356'], path.join(patched, fixture.board))) {
         fail(ctx, rel, 'the patched board does not load in kicad-cli');
       }
@@ -453,7 +463,7 @@ function validateTaskAssertions(ctx: Ctx, rel: string, dir: string): void {
   // carry the reserved prefix that keeps it apart from the project's own.
   const rulesFile = path.join(dir, 'grading.kicad_dru');
   const defined = existsSync(rulesFile)
-    ? [...readFileSync(rulesFile, 'utf8').matchAll(/\(rule\s+"([^"]+)"/g)].map((m) => m[1]!)
+    ? ruleNames(readFileSync(rulesFile, 'utf8'))
     : [];
   for (const name of defined.filter((n) => !n.startsWith('grade:'))) {
     fail(ctx, rel, `grading rule "${name}" does not start with grade:`);

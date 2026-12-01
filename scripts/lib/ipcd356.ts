@@ -13,6 +13,8 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { readBoard } from './board.ts';
+
 export type Point = [number, number];
 
 export interface Pad {
@@ -25,7 +27,10 @@ export interface Pad {
   /** Size in the pad's own frame, before rotation, in millimetres. */
   w: number;
   h: number;
-  /** Rotation in degrees, counter-clockwise as seen from the top. */
+  /**
+   * Rotation in degrees as kicad-cli writes it: the KiCad angle negated, so a
+   * pad KiCad turns 30° counter-clockwise reads 330.
+   */
   rot: number;
   /** Copper side: `top`, `bottom`, or `both` for a through-hole pad. */
   side: 'top' | 'bottom' | 'both';
@@ -45,11 +50,17 @@ function unitScale(text: string): number {
 /**
  * Parse every component pad record (317 through-hole, 327 surface-mount).
  * Vias are skipped: they are copper, but not a pad any assertion names.
+ *
+ * The columns are IPC-D-356's: the net in 4–17, the reference designator in
+ * 21–26, a `-` in 27 and the pin from 28. The net field holds 14 characters,
+ * and kicad-cli 10.0.6 keeps a longer name's LAST 14 with no `NNAME` alias
+ * record, so a pad's net here is only a hint: `exportPads` replaces it with the
+ * board file's (`withBoardNets`).
  */
 export function parseIpcD356(text: string): Pad[] {
   const scale = unitScale(text);
 
-  // Net names longer than the 14-character field are aliased (`NNAME1`).
+  // Some writers alias long net names (`NNAME1`); kicad-cli 10.0.6 does not.
   const aliases = new Map<string, string>();
   for (const m of text.matchAll(/^P\s+(NNAME\d+)\s+(.+)$/gm)) aliases.set(m[1]!, m[2]!.trim());
 
@@ -58,9 +69,9 @@ export function parseIpcD356(text: string): Pad[] {
     const type = line.slice(0, 3);
     if (type !== '317' && type !== '327') continue;
     const rawNet = line.slice(3, 17).trim();
-    const ref = line.slice(17, 23).trim();
-    if (ref === 'VIA' || ref === '') continue;
-    const pin = /^\s*-\s*(\S+)/.exec(line.slice(23))?.[1];
+    const ref = line.slice(20, 26).trim();
+    if (ref === 'VIA' || ref === '' || line[26] !== '-') continue;
+    const pin = /^(\S+)/.exec(line.slice(27))?.[1];
     const geo = /A(\d\d)X([+-]\d+)Y([+-]\d+)X(\d+)Y(\d+)R(\d+)/.exec(line);
     if (pin === undefined || geo === null) continue;
 
@@ -97,7 +108,9 @@ export function padOutline(p: Pad): Point[] {
       return [p.x + r * Math.cos(a), p.y + r * Math.sin(a)] as Point;
     });
   }
-  // Rotate in the IPC frame (Y up, counter-clockwise), then flip Y.
+  // KiCad turns a pad by θ counter-clockwise on screen, which with Y down maps
+  // (u, v) to (u cos θ + v sin θ, −u sin θ + v cos θ). kicad-cli writes R = −θ,
+  // so in terms of R it is (u cos R − v sin R, u sin R + v cos R).
   const a = (p.rot * Math.PI) / 180;
   const c = Math.cos(a);
   const s = Math.sin(a);
@@ -106,7 +119,15 @@ export function padOutline(p: Pad): Point[] {
     [p.w / 2, -p.h / 2],
     [p.w / 2, p.h / 2],
     [-p.w / 2, p.h / 2],
-  ].map(([u, v]) => [p.x + (u! * c - v! * s), p.y - (u! * s + v! * c)] as Point);
+  ].map(([u, v]) => [p.x + (u! * c - v! * s), p.y + (u! * s + v! * c)] as Point);
+}
+
+/** Pads with each net replaced by the board file's for its `REF.PIN`, where the board names one. */
+export function withBoardNets(pads: Pad[], padNets: Map<string, string>): Pad[] {
+  return pads.map((p) => {
+    const net = padNets.get(`${p.ref}.${p.pin}`);
+    return net === undefined ? p : { ...p, net };
+  });
 }
 
 /** Pads grouped by `REF.PIN`. A pin may have several pads (an exposed pad with thermal vias). */
@@ -123,8 +144,9 @@ export function padsByPin(pads: Pad[]): Map<string, Pad[]> {
 
 /**
  * Export the end-state board's IPC-D-356 netlist with the reference kicad-cli
- * on a copy of the project, and parse it. Undefined when the board will not
- * export, which a caller reports as a failure of the run.
+ * on a copy of the project, and parse it, with each pad's net taken from the
+ * board file. Undefined when the board will not export, which a caller
+ * reports as a failure of the run.
  */
 export function exportPads(boardPath: string, projectDir: string): Pad[] | undefined {
   const dir = mkdtempSync(path.join(tmpdir(), 'copperbench-d356-'));
@@ -135,7 +157,7 @@ export function exportPads(boardPath: string, projectDir: string): Pad[] | undef
     const copied = path.join(work, path.relative(projectDir, boardPath));
     execFileSync('kicad-cli', ['pcb', 'export', 'ipcd356', '-o', out, copied], { stdio: 'ignore' });
     if (!existsSync(out)) return undefined;
-    return parseIpcD356(readFileSync(out, 'utf8'));
+    return withBoardNets(parseIpcD356(readFileSync(out, 'utf8')), readBoard(readFileSync(boardPath, 'utf8')).padNets);
   } catch {
     return undefined;
   } finally {

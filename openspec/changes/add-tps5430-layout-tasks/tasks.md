@@ -20,9 +20,9 @@
 - [x] 3.1 Implement `footprint_on_board` and `footprints_unmoved`. Verify with tests: a part outside the outline, a part straddling the edge, a moved connector, a rotated-only part, and a flipped part.
 - [x] 3.2 Implement `pad_span_max` (minimum spanning tree of rectangle gaps, nearest pad of a multi-pad pin) and `pad_loop_area_max` (with `anyOf`). Verify against the fixture's measured values: D3.1–U1.8 5.28 mm, switch-node span 9.15 mm, C1 bypass loop 5.7 mm². Also verify `unevaluable` without kicad-cli.
 - [x] 3.3 Implement `drc_rule_clean`: the task's rules appended after the project's on the copy, one DRC per score shared by every rule, and attribution by rule name. Verify with tests:
-  - the `fromTo` width rule flags a 0.5 mm power-path track and not the boot branch;
+  - the routing task's bad routes fail `grade:boot-length` and `grade:fb-away-from-sw`, and its correct routes pass them (the planned `fromTo` width rule was dropped, design L9b; 3.6 replaced it);
   - a project rule cannot relax a grading rule;
-  - an unknown rule name fails the assertion.
+  - an unknown rule name fails the assertion, and validation and the handler read rule names the same way.
 - [x] 3.4 Implement `net_copper_area_max` on the rasterizer. Verify that the gold switch node measures stably across two runs, and that adding a pad-to-pad track increases the area by its exposed copper only.
 - [x] 3.5 Add the seven types to `schema/assertions.schema.json` and STANDARD.md §6, with a paragraph on reference geometry and proxies. Verify that `npm run validate` and `npm run lint:md` are clean.
 - [x] 3.6 Implement `net_path_width_min`: the bottleneck of the widest copper path between two pins, with pads, vias and fills joining and T-joints splitting tracks. Added in implementation because KiCad's `fromTo` matched different segments as unrelated copper changed (design L9b). Verify with tests: a branch is not the path, a wide detour beats a narrow shortcut, a T in mid-track joins, and unjoined pins are reported.

@@ -135,6 +135,15 @@ function overlayRules(copiedBoard: string, rulesFile: string): void {
   writeFileSync(dru, `${own.replace(/\s*$/, '\n')}\n${graded}`);
 }
 
+/**
+ * The rule names a KiCad DRC rules file defines, in order. Validation and the
+ * `drc_rule_clean` handler both read names through this, so a file one accepts
+ * the other can grade.
+ */
+export function ruleNames(dru: string): string[] {
+  return [...dru.matchAll(/\(rule\s+"([^"]+)"/g)].map((m) => m[1]!);
+}
+
 /** The custom rule KiCad names in a violation's description, if any. */
 export function ruleOf(v: Violation): string | undefined {
   return /\(rule '([^']+)'/.exec(v.description ?? '')?.[1];

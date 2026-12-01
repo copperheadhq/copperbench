@@ -80,7 +80,9 @@ A test reads the starting state as text and fails if any unplaced footprint's or
 **L6: Pad geometry comes from kicad-cli's IPC-D-356 export.**
 
 - KiCad stores pad angles as absolute, and pad positions in footprint coordinates. That convention is exactly what copperhead's `move_footprint` had to get right, and a grader that re-derived it would inherit any mistake.
-- The IPC-D-356 export gives absolute centres, sizes, rotations and nets from the reference CLI, as the netlist export does for `divider_setpoint`.
+- The IPC-D-356 export gives absolute centres, sizes and rotations from the reference CLI, as the netlist export does for `divider_setpoint`.
+- Its records are read by IPC-D-356's fixed columns: the reference designator from column 21 and the pin after the `-` in column 27. Its rotation is the KiCad angle negated, so a part KiCad turns 30° reads `R330`. Both were found in review, with a part at 30° and a five-character designator.
+- Each pad's net comes from the board file instead. kicad-cli 10.0.6 keeps only a net name's last 14 characters and writes no alias record, so a long or hierarchical name would not match an assertion's argument.
 - Footprint origins, rotations and sides are absolute in the board file, and are read with copperhead's s-expression reader. So is the Edge.Cuts outline, with arcs flattened.
 
 **L7: Proximity is a copper-gap tree, not a centre distance, and every loop has one beside it.**
@@ -113,7 +115,8 @@ A test reads the starting state as text and fails if any unplaced footprint's or
 **L9b: The power path's width is measured by the scorer, as a bottleneck path.**
 
 - `fromTo` is unstable (Context), so the width of the switch node's power path cannot be a KiCad rule.
-- `net_path_width_min` builds the net's copper graph. Its nodes are pads, vias and fills, and track pieces split at every T. It joins tracks widest first until the two pins connect; the width of the last track joined is the bottleneck of the widest path.
+- `net_path_width_min` builds the net's copper graph. Its nodes are pads, vias and fills, and track pieces split wherever something meets them. It joins tracks widest first until the two pins connect; the width of the last track joined is the bottleneck of the widest path.
+- Copper joins where it overlaps, as KiCad's connectivity has it, not where a single point lies inside something. A pad on a thermal relief has its centre knocked out of the fill and joins through the spokes that meet its outline, and a track ending at a pad's edge joins the pad.
 - The branch to the boot capacitor and the test point is not on that path, so it is never graded as the power path. A wide detour beats a narrow shortcut.
 - Pads, vias and fills are never the bottleneck. U1's 0.6 mm PH pad is the part's own copper, not a choice the run made.
 - The bound is the record's requirement, not a calibration. `docs/SPEC.md` sizes the power path for 3 A at 20 °C rise or less in 2 oz copper, and IPC-2221's external-layer formula gives 0.45 mm for that.

@@ -93,7 +93,7 @@
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
-      "description": "The starting state's verification counts, required with setup.patch, replacing the fixture's for each kind declared. Measured the way the scorer measures: default severities, schematic parity, and zone refill when verification.refillZones is set.",
+      "description": "The starting state's verification counts, replacing the fixture's for each kind declared. Required with setup.patch (validation also requires drc when the patch changes the board, and erc when it changes the schematic) and drc is required with verification.refillZones. Measured the way the scorer measures: default severities, schematic parity, and zone refill when verification.refillZones is set.",
       "properties": {
         "erc": { "$ref": "#/$defs/counts" },
         "drc": { "$ref": "#/$defs/counts" },
@@ -147,11 +147,26 @@
       "description": "Optional path to a rubric file for the fenced, off-by-default model-judged tier. Its presence never affects a headline number."
     }
   },
-  "if": {
-    "properties": { "setup": { "required": ["patch"] } },
-    "required": ["setup"]
-  },
-  "then": { "required": ["baseline"] },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "setup": { "required": ["patch"] } },
+        "required": ["setup"]
+      },
+      "then": { "required": ["baseline"] }
+    },
+    {
+      "description": "A refilled DRC is graded against DRC counts measured refilled, never against the fixture's unrefilled ones.",
+      "if": {
+        "properties": { "verification": { "properties": { "refillZones": { "const": true } }, "required": ["refillZones"] } },
+        "required": ["verification"]
+      },
+      "then": {
+        "required": ["baseline"],
+        "properties": { "baseline": { "required": ["drc"] } }
+      }
+    }
+  ],
   "$defs": {
     "counts": {
       "type": "object",

@@ -18,12 +18,12 @@ import { readBoard, scanArea, type Board } from '../scripts/lib/board.ts';
 import { DiffEvidence, EndState, Transcript, type Evidence } from '../scripts/lib/evidence.ts';
 import { changedPaths, git } from '../scripts/lib/git.ts';
 import { hashFixtureTree } from '../scripts/lib/hash.ts';
-import { exportPads, padsByPin, parseIpcD356, type Pad } from '../scripts/lib/ipcd356.ts';
+import { exportPads, padOutline, padsByPin, parseIpcD356, withBoardNets, type Pad, type Point } from '../scripts/lib/ipcd356.ts';
 import { enclosedArea, loopArea, movedFootprints, netCopperArea, padGap, pathWidth, spanTree } from '../scripts/lib/layout.ts';
 import { taskManifestHash } from '../scripts/lib/record.ts';
 import { materialize } from '../scripts/lib/sandbox.ts';
 import { findLeaks } from '../scripts/lib/startstate.ts';
-import { kicadCliAvailable, runDrc } from '../scripts/lib/verification.ts';
+import { kicadCliAvailable, ruleNames, runDrc } from '../scripts/lib/verification.ts';
 import { validateSuite } from '../scripts/validate.ts';
 import { breathe, makeSuite, REPO } from './helpers.ts';
 
@@ -43,7 +43,7 @@ function pad(ref: string, pin: string, net: string, x: number, y: number, w = 1,
 }
 
 function bareBoard(parts: Partial<Board>): Board {
-  return { footprints: new Map(), outline: [], tracks: [], vias: [], fills: [], copperLayers: ['F.Cu', 'B.Cu'], ...parts };
+  return { footprints: new Map(), outline: [], tracks: [], vias: [], fills: [], copperLayers: ['F.Cu', 'B.Cu'], padNets: new Map(), ...parts };
 }
 
 // ---------------------------------------------------------------------------
@@ -94,6 +94,12 @@ describe('padGap and spanTree', () => {
     const pins = padsByPin([pad('A', '1', 'N', 0, 0), pad('B', '1', 'N', 4, 0), pad('C', '9', 'N', 4, 4), pad('C', '9', 'N', 2, 1)]);
     expect(loopArea(pins, ['A.1', 'B.1', 'C.9'])).toBeCloseTo(2, 1);
   });
+
+  it('declines to measure a loop with more pad combinations than it searches', () => {
+    const nine = (ref: string, x: number) => Array.from({ length: 9 }, (_, i) => pad(ref, '1', 'N', x, i));
+    const pins = padsByPin([...nine('A', 0), ...nine('B', 4), ...nine('C', 8), ...nine('D', 12)]);
+    expect(loopArea(pins, ['A.1', 'B.1', 'C.1', 'D.1'])).toBeUndefined();
+  });
 });
 
 describe('pathWidth', () => {
@@ -118,6 +124,26 @@ describe('pathWidth', () => {
 
   it('reports pins no copper joins', () => {
     expect(pathWidth(bareBoard({}), pads, 'N', 'A.1', 'B.1').connected).toBe(false);
+  });
+
+  it('joins copper that overlaps: a track short of a pad centre, and track ends within both half-widths', () => {
+    // The 1 mm track stops 0.4 mm short of A's edge and still covers it; the
+    // 0.4 mm track starts 0.6 mm on, inside the two half-widths together.
+    const board = bareBoard({ tracks: [track([0.9, 0], [5, 0], 1), track([5.6, 0], [10, 0], 0.4)] });
+    expect(pathWidth(board, pads, 'N', 'A.1', 'B.1')).toEqual({ width: 0.4, connected: true });
+  });
+
+  it('joins a pad a track runs across, where it crosses', () => {
+    const onTheWay = [pad('A', '1', 'N', 0, 0), pad('B', '1', 'N', 10, 0), pad('C', '1', 'N', 5, 0)];
+    const board = bareBoard({ tracks: [track([0, 0], [10, 0], 1)] });
+    expect(pathWidth(board, onTheWay, 'N', 'A.1', 'C.1')).toEqual({ width: 1, connected: true });
+  });
+
+  it('joins a pad to a fill through a thermal spoke, its centre in the relief', () => {
+    // The fill stops short of A's centre; one 0.4 mm spoke reaches A's outline.
+    const outline: Point[] = [[0.3, -0.2], [2, -0.2], [2, -3], [10, -3], [10, 3], [2, 3], [2, 0.2], [0.3, 0.2]];
+    const board = bareBoard({ fills: [{ net: 'N', layer: 'F.Cu', teardrop: false, outline }] });
+    expect(pathWidth(board, pads, 'N', 'A.1', 'B.1')).toEqual({ width: Infinity, connected: true });
   });
 });
 
@@ -145,18 +171,56 @@ describe('movedFootprints', () => {
 });
 
 describe('parseIpcD356', () => {
-  it('reads centres, sizes, sides and aliased nets, with Y turned down', () => {
-    const text = [
-      'P  UNITS CUST 0',
-      'P  NNAME1  VERY_LONG_NET_NAME_X',
-      '327SW              U1    -8          A01X+050669Y-049053X0610Y0236R000S2',
-      '317NNAME1          J2    -1    D0512PA00X+060787Y-042945X1024Y0000R270S0',
-    ].join('\n');
+  // Records as kicad-cli 10.0.6 writes them: the net in columns 4-17, the
+  // reference designator from column 21, a '-' in column 27, the pin after it.
+  // The C1000 record comes from a fixture copy with C10 renamed C1000 and
+  // VIN_BUCK renamed VIN_BUCK_LONG_NAME_XYZ: the export kept the net's last 14
+  // characters and wrote no alias record.
+  const text = [
+    'P  UNITS CUST 0',
+    'P  NNAME1  VERY_LONG_NET_NAME_X',
+    '327SW               U1    -8          A01X+050669Y-049053X0610Y0236R000S2',
+    '317+5V              J2    -1    D0512PA00X+060787Y-042945X1024Y1024R270S0',
+    '327_LONG_NAME_XYZ   C1000 -1          A01X+047933Y-046850X1378Y0984R180S2',
+    '327NNAME1           R2    -1          A01X+050000Y-050000X0300Y0300R000S2',
+    '317_LONG_NAME_XYZ   VIA        MD0157PA00X+052500Y-049567X0315Y0000R000S3',
+  ].join('\n');
+
+  it('reads centres, sizes and sides, with Y turned down', () => {
     const [smd, tht] = parseIpcD356(text);
     expect(smd).toMatchObject({ ref: 'U1', pin: '8', net: 'SW', side: 'top', round: false });
     expect(smd!.x).toBeCloseTo(128.699, 3);
     expect(smd!.y).toBeCloseTo(124.595, 3);
-    expect(tht).toMatchObject({ ref: 'J2', pin: '1', net: 'VERY_LONG_NET_NAME_X', side: 'both', round: true });
+    expect(tht).toMatchObject({ ref: 'J2', pin: '1', net: '+5V', side: 'both', rot: 270 });
+  });
+
+  it('reads a five-character reference designator, and skips vias', () => {
+    expect(parseIpcD356(text).map((p) => `${p.ref}.${p.pin}`)).toEqual(['U1.8', 'J2.1', 'C1000.1', 'R2.1']);
+  });
+
+  it('resolves an alias record, and takes each net from the board over a truncated one', () => {
+    const pads = parseIpcD356(text);
+    expect(pads[3]!.net).toBe('VERY_LONG_NET_NAME_X');
+    expect(pads[2]!.net).toBe('_LONG_NAME_XYZ');
+    const fixed = withBoardNets(pads, new Map([['C1000.1', 'VIN_BUCK_LONG_NAME_XYZ']]));
+    expect(fixed.map((p) => p.net)).toEqual(['SW', '+5V', 'VIN_BUCK_LONG_NAME_XYZ', 'VERY_LONG_NET_NAME_X']);
+  });
+});
+
+describe('padOutline', () => {
+  it('turns a pad the way KiCad does: R330 is 30 degrees counter-clockwise on screen', () => {
+    // L1's 3.1 x 5 mm pad with the part turned to 30 degrees, as kicad-cli writes it.
+    const [c0, c1] = padOutline({ ...pad('L1', '1', 'SW', 0, 0, 3.1, 5), rot: 330 });
+    // The first edge runs along the pad's width, which KiCad turns to (cos 30, -sin 30) with Y down.
+    expect((c1![0] - c0![0]) / 3.1).toBeCloseTo(Math.cos(Math.PI / 6), 6);
+    expect((c1![1] - c0![1]) / 3.1).toBeCloseTo(-Math.sin(Math.PI / 6), 6);
+  });
+});
+
+describe('ruleNames', () => {
+  it('reads a rule however the file spaces its name', () => {
+    const dru = '(version 1)\n(rule  "grade:a"\n\t(constraint length (max 6mm)))\n(rule\n\t"grade:b" (constraint clearance (min 1mm)))\n';
+    expect(ruleNames(dru)).toEqual(['grade:a', 'grade:b']);
   });
 });
 
@@ -248,7 +312,7 @@ describe('validation of start states and grading rules', () => {
     s.write('tasks/do-demo/start.patch', patch);
     s.patch('tasks/do-demo/task.json', (t) => {
       t.setup = { patch: 'start.patch' };
-      t.baseline = { drc: { errors: 0, warnings: 0, unconnectedItems: 0, schematicParity: 0 } };
+      t.baseline = { erc: { errors: 0, warnings: 0 }, drc: { errors: 0, warnings: 0, unconnectedItems: 0, schematicParity: 0 } };
     });
   };
   const findings = (s: ReturnType<typeof makeSuite>) => validateSuite(s.root).findings.map((f) => f.what);
@@ -300,6 +364,36 @@ describe('validation of start states and grading rules', () => {
       s.cleanup();
     }
   }, 60_000);
+
+  it('refuses a refilled DRC without its own DRC baseline, and a patch without counts for what it changes', () => {
+    const s = makeSuite();
+    try {
+      s.patch('tasks/do-demo/task.json', (t) => (t.verification = { refillZones: true }));
+      expect(validateSuite(s.root).ok).toBe(false);
+      s.patch('tasks/do-demo/task.json', (t) => (t.baseline = { drc: { errors: 0, warnings: 0, unconnectedItems: 0, schematicParity: 0 } }));
+      expect(findings(s)).toEqual([]);
+
+      const sch = readFileSync(path.join(s.root, 'fixtures/demo-board/tree/demo.kicad_sch'), 'utf8').trimEnd();
+      withPatch(s, ['diff --git a/demo.kicad_sch b/demo.kicad_sch', '--- a/demo.kicad_sch', '+++ b/demo.kicad_sch', '@@ -1 +1 @@', `-${sch}`, `+${sch.replace('eeschema', '"eeschema"')}`, ''].join('\n'));
+      expect(findings(s)).toEqual([]);
+      s.patch('tasks/do-demo/task.json', (t) => delete t.baseline.erc);
+      expect(findings(s)).toEqual(["start.patch changes the schematic, so baseline.erc must record the patched start's ERC counts"]);
+    } finally {
+      s.cleanup();
+    }
+  });
+
+  it('refuses a pin named twice in a span or a loop', () => {
+    for (const args of [{ pads: ['U1.8', 'U1.8'], max: 1 }, { anyOf: [['C1.1', 'U1.7', 'U1.9'], ['C2.1', 'U1.7', 'C2.1']], max: 1 }]) {
+      const s = makeSuite();
+      try {
+        s.patch('tasks/do-demo/assertions.json', (a) => a.push({ id: 'x', type: 'pads' in args ? 'pad_span_max' : 'pad_loop_area_max', args, weight: 1, required: false }));
+        expect(validateSuite(s.root).ok).toBe(false);
+      } finally {
+        s.cleanup();
+      }
+    }
+  });
 
   it('refuses a patch without a recorded baseline, and a patch file nothing declares', () => {
     const s = makeSuite();
@@ -394,7 +488,7 @@ function layoutRun(taskId: string, edit: (board: string) => string): { ev: Evide
   const abs = path.join(sandbox.dir, BOARD);
   writeFileSync(abs, edit(readFileSync(abs, 'utf8')));
   git(sandbox.dir, ['add', '-A']);
-  git(sandbox.dir, ['commit', '-q', '-m', 'layout']);
+  git(sandbox.dir, ['commit', '-q', '--allow-empty', '-m', 'layout']);
   const { note: _note, ...taskBaseline } = task.baseline ?? {};
   const ev: Evidence = {
     endState: new EndState(sandbox.dir, SCHEMATIC),
@@ -445,6 +539,49 @@ describe.skipIf(!KICAD)('reference geometry from kicad-cli', () => {
       cleanup();
     }
   });
+
+  it('turns pad outlines the way kicad-cli places the pads, at an angle off the axes', () => {
+    const { ev, cleanup } = layoutRun(PLACE, (b) => {
+      const l1 = readBoard(b).footprints.get('L1')!;
+      return moveFootprint(b, 'L1', l1.x, l1.y, 30);
+    });
+    try {
+      const l1 = readBoard(readFileSync(path.join(ev.endState.dir, BOARD), 'utf8')).footprints.get('L1')!;
+      const p1 = exportPads(path.join(ev.endState.dir, BOARD), ev.endState.dir)!.find((p) => p.ref === 'L1' && p.pin === '1')!;
+      expect(p1.rot).toBe(330);
+      // Pad 1 sits on the footprint's own x axis, which is the axis its width
+      // runs along. The sine of the angle between them is zero to the export's
+      // 2.54 µm resolution; a mirrored outline puts it at sin 60°.
+      const [c0, c1] = padOutline(p1);
+      const along = [c1![0] - c0![0], c1![1] - c0![1]] as const;
+      const toPad = [p1.x - l1.x, p1.y - l1.y] as const;
+      const sine = (along[0] * toPad[1] - along[1] * toPad[0]) / (Math.hypot(...along) * Math.hypot(...toPad));
+      expect(Math.abs(sine)).toBeLessThan(1e-3);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('joins pads on thermal reliefs to their pour', () => {
+    const board = readBoard(readFileSync(path.join(FIXTURE, 'tree', BOARD), 'utf8'));
+    const pads = exportPads(path.join(FIXTURE, 'tree', BOARD), path.join(FIXTURE, 'tree'))!;
+    for (const pin of ['J2.2', 'J3.2']) expect(pathWidth(board, pads, 'GND', 'J1.2', pin).connected).toBe(true);
+  });
+
+  it('fails drc_clean on unrouted items the project reports only as warnings', async () => {
+    const { ev, cleanup } = layoutRun(ROUTE, (b) => b);
+    try {
+      const pro = path.join(ev.endState.dir, BOARD.replace(/\.kicad_pcb$/, '.kicad_pro'));
+      const project = JSON.parse(readFileSync(pro, 'utf8'));
+      project.board.design_settings.rule_severities = { unconnected_items: 'warning' };
+      writeFileSync(pro, JSON.stringify(project, null, 2));
+      const out = await evaluate({ id: 'clean', type: 'drc_clean', args: { severity: 'error' }, weight: 1, required: true }, ev);
+      expect(out.status).toBe('fail');
+      expect(out.detail).toContain('12 unconnected item(s)');
+    } finally {
+      cleanup();
+    }
+  }, 120_000);
 });
 
 describe.skipIf(!KICAD)('refill', () => {

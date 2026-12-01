@@ -96,23 +96,22 @@ export function enclosedArea(points: Point[]): number {
   return scanArea([{ kind: 'polygon', pts: points, rule: 'nonzero' }]);
 }
 
-/** Every combination of pad choices for pins with several pads, capped. */
-function combinations(options: Pad[][], cap = 4096): Pad[][] {
-  let out: Pad[][] = [[]];
-  for (const opts of options) {
-    const next: Pad[][] = [];
-    for (const prefix of out) for (const p of opts) next.push([...prefix, p]);
-    out = next.length > cap ? next.slice(0, cap) : next;
-  }
-  return out;
-}
+/** Most pad combinations a loop is measured over; past it the loop is not measured at all. */
+export const LOOP_COMBINATION_CAP = 4096;
 
-/** The smallest loop through the pins in order, choosing among each pin's pads. */
-export function loopArea(pins: Map<string, Pad[]>, names: string[]): number {
+/**
+ * The smallest loop through the pins in order, choosing among each pin's
+ * pads, or undefined when there are more than LOOP_COMBINATION_CAP choices.
+ * Measuring some combinations and not others could miss the smallest loop
+ * and fail a correct placement, so the search is exhaustive or not run.
+ */
+export function loopArea(pins: Map<string, Pad[]>, names: string[]): number | undefined {
+  const options = names.map((n) => pins.get(n)!);
+  if (options.reduce((n, o) => n * o.length, 1) > LOOP_COMBINATION_CAP) return undefined;
+  let combos: Pad[][] = [[]];
+  for (const opts of options) combos = combos.flatMap((prefix) => opts.map((p) => [...prefix, p]));
   let best = Infinity;
-  for (const combo of combinations(names.map((n) => pins.get(n)!))) {
-    best = Math.min(best, enclosedArea(combo.map((p) => [p.x, p.y] as Point)));
-  }
+  for (const combo of combos) best = Math.min(best, enclosedArea(combo.map((p) => [p.x, p.y] as Point)));
   return best;
 }
 
@@ -193,20 +192,70 @@ function pointToSegment(p: Point, a: Point, b: Point): { d: number; t: number } 
   return { d: Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)), t };
 }
 
+type Box = [number, number, number, number];
+const boxOf = (pts: Point[], grow = 0): Box => {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of pts) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  return [x0 - grow, y0 - grow, x1 + grow, y1 + grow];
+};
+const boxesMeet = (a: Box, b: Box) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+
+/** Distance from a point to a polygon's copper: zero inside it. */
+function pointPolygonDistance(p: Point, poly: Point[]): number {
+  if (insideLoops(p, [poly])) return 0;
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i++) best = Math.min(best, pointToSegment(p, poly[i]!, poly[(i + 1) % poly.length]!).d);
+  return best;
+}
+
+/** Distance from a segment to a polygon's copper: zero where they meet. */
+function segmentPolygonDistance(a: Point, b: Point, poly: Point[]): number {
+  if (insideLoops(a, [poly]) || insideLoops(b, [poly])) return 0;
+  let best = Infinity;
+  for (let i = 0; i < poly.length && best > 0; i++) best = Math.min(best, segDistance(a, b, poly[i]!, poly[(i + 1) % poly.length]!));
+  return best;
+}
+
+/** Whether two polygons' copper meets: one holds a corner of the other, or their edges cross. */
+function polygonsMeet(p: Point[], q: Point[]): boolean {
+  const pb = boxOf(p);
+  if (!boxesMeet(pb, boxOf(q))) return false;
+  if (p.some((v) => insideLoops(v, [q])) || q.some((v) => insideLoops(v, [p]))) return true;
+  for (let j = 0; j < q.length; j++) {
+    const a = q[j]!;
+    const b = q[(j + 1) % q.length]!;
+    if (!boxesMeet(pb, boxOf([a, b]))) continue;
+    for (let i = 0; i < p.length; i++) if (segDistance(p[i]!, p[(i + 1) % p.length]!, a, b) === 0) return true;
+  }
+  return false;
+}
+
 export interface PathWidth {
   /** The narrowest track on the widest copper path; Infinity when pads, vias and fills alone join them. */
   width: number;
   connected: boolean;
 }
 
+/** Spacing of the points tested along a track for where a zone fill meets it. */
+const FILL_PROBE_MM = 0.05;
+
 /**
  * The widest copper path between two pins on one net, measured by its
  * narrowest track (a bottleneck path, found by joining tracks widest first).
  * Pads, vias and zone fills join what they touch and are never the
- * bottleneck: their copper is fixed by the parts or poured. A track joins
- * another where an end lies within the other's width (an end-to-end joint or a
- * T), a pad where an end lies inside the pad's outline, a via where it lies
- * within the via, and a fill where it lies inside the fill.
+ * bottleneck: their copper is fixed by the parts or poured.
+ *
+ * Copper joins where it overlaps, as KiCad's connectivity has it. A track is
+ * cut wherever something meets it and joined there: another track's end
+ * within both half-widths (an end-to-end joint or a T), a pad whose outline
+ * its copper reaches, a via its copper reaches, and the first and last points
+ * where a fill meets it. A pad joins a fill its outline meets, which takes in
+ * thermal spokes, and a via joins a fill or a pad its copper meets.
  */
 export function pathWidth(board: Board, pads: Pad[], net: string, from: string, to: string): PathWidth {
   const parent = new Map<string, string>();
@@ -225,57 +274,64 @@ export function pathWidth(board: Board, pads: Pad[], net: string, from: string, 
   const join = (a: string, b: string) => parent.set(find(a), find(b));
 
   const onLayer = (p: Pad, layer: string) => p.side === 'both' || (p.side === 'top' ? layer === 'F.Cu' : layer === 'B.Cu');
-  const netPads = pads.filter((p) => p.net === net);
+  const netPads = pads.filter((p) => p.net === net).map((p) => ({ p, outline: padOutline(p), id: `pad:${p.ref}.${p.pin}` }));
   const tracks = board.tracks
     .filter((t) => t.net === net)
     .flatMap((t) => t.path.slice(1).map((b, i) => ({ a: t.path[i]!, b, width: t.width, layer: t.layer })));
-  const vias = board.vias.filter((v) => v.net === net);
-  const fills = board.fills.filter((f) => f.net === net);
+  const vias = board.vias.filter((v) => v.net === net).map((v, k) => ({ ...v, id: `via:${k}` }));
+  const fills = board.fills.filter((f) => f.net === net).map((f, k) => ({ ...f, id: `fill:${k}`, box: boxOf(f.outline) }));
 
-  // Each track piece is split at every point where another piece's end lands
-  // on it, so a T-joint joins the middle of a track rather than its ends.
+  // Each track piece is cut wherever something meets it, so a joint in the
+  // middle of a track joins there rather than at the track's ends.
   interface Edge { u: string; v: string; width: number }
   const edges: Edge[] = [];
   const nodeAt = (layer: string, p: Point) => `${layer}@${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+  const along = (t: { a: Point; b: Point }, at: number): Point => [t.a[0] + at * (t.b[0] - t.a[0]), t.a[1] + at * (t.b[1] - t.a[1])];
   tracks.forEach((t, i) => {
-    const cuts: Array<{ t: number; p: Point }> = [
-      { t: 0, p: t.a },
-      { t: 1, p: t.b },
+    const half = t.width / 2;
+    const cuts: Array<{ t: number; node: string; joins?: string }> = [
+      { t: 0, node: nodeAt(t.layer, t.a) },
+      { t: 1, node: nodeAt(t.layer, t.b) },
     ];
+    const cutAt = (at: number, joins: string) => cuts.push({ t: at, node: nodeAt(t.layer, along(t, at)), joins });
     tracks.forEach((o, j) => {
       if (i === j || o.layer !== t.layer) return;
       for (const e of [o.a, o.b]) {
         const { d, t: at } = pointToSegment(e, t.a, t.b);
-        if (d <= t.width / 2 + 1e-6) cuts.push({ t: at, p: e });
+        if (d <= half + o.width / 2 + 1e-6) cuts.push({ t: at, node: nodeAt(t.layer, along(t, at)), joins: nodeAt(o.layer, e) });
       }
     });
-    cuts.sort((x, y) => x.t - y.t);
-    for (let k = 1; k < cuts.length; k++) {
-      edges.push({ u: nodeAt(t.layer, cuts[k - 1]!.p), v: nodeAt(t.layer, cuts[k]!.p), width: t.width });
+    for (const { p, outline, id } of netPads) {
+      if (onLayer(p, t.layer) && segmentPolygonDistance(t.a, t.b, outline) <= half + 1e-6) cutAt(pointToSegment([p.x, p.y], t.a, t.b).t, id);
     }
+    for (const v of vias) {
+      const { d, t: at } = pointToSegment([v.x, v.y], t.a, t.b);
+      if (d <= half + v.size / 2 + 1e-6) cutAt(at, v.id);
+    }
+    const trackBox = boxOf([t.a, t.b], half);
+    for (const f of fills) {
+      if (f.layer !== t.layer || !boxesMeet(trackBox, f.box)) continue;
+      const steps = Math.max(1, Math.ceil(Math.hypot(t.b[0] - t.a[0], t.b[1] - t.a[1]) / FILL_PROBE_MM));
+      const touching: number[] = [];
+      for (let k = 0; k <= steps; k++) if (pointPolygonDistance(along(t, k / steps), f.outline) <= half + 1e-6) touching.push(k / steps);
+      if (touching.length > 0) {
+        cutAt(touching[0]!, f.id);
+        cutAt(touching[touching.length - 1]!, f.id);
+      }
+    }
+    cuts.sort((x, y) => x.t - y.t);
+    for (const c of cuts) if (c.joins !== undefined) join(c.node, c.joins);
+    for (let k = 1; k < cuts.length; k++) edges.push({ u: cuts[k - 1]!.node, v: cuts[k]!.node, width: t.width });
   });
 
-  // Joints that are not the bottleneck: pads, vias, fills, coincident ends.
-  for (const t of tracks) {
-    for (const e of [t.a, t.b]) {
-      const n = nodeAt(t.layer, e);
-      for (const p of netPads) if (onLayer(p, t.layer) && insideLoops(e, [padOutline(p)])) join(n, `pad:${p.ref}.${p.pin}`);
-      vias.forEach((v, k) => {
-        if (Math.hypot(e[0] - v.x, e[1] - v.y) <= v.size / 2) join(n, `via:${k}`);
-      });
-      fills.forEach((f, k) => {
-        if (f.layer === t.layer && insideLoops(e, [f.outline])) join(n, `fill:${k}`);
-      });
-    }
+  // Joints that are not the bottleneck: pads, vias and fills meeting.
+  for (const f of fills) {
+    for (const { p, outline, id } of netPads) if (onLayer(p, f.layer) && polygonsMeet(outline, f.outline)) join(f.id, id);
+    for (const v of vias) if (pointPolygonDistance([v.x, v.y], f.outline) <= v.size / 2) join(f.id, v.id);
   }
-  fills.forEach((f, k) => {
-    for (const p of netPads) if (onLayer(p, f.layer) && insideLoops([p.x, p.y], [f.outline])) join(`fill:${k}`, `pad:${p.ref}.${p.pin}`);
-    vias.forEach((v, m) => {
-      if (insideLoops([v.x, v.y], [f.outline])) join(`fill:${k}`, `via:${m}`);
-    });
-  });
+  for (const v of vias) for (const { outline, id } of netPads) if (pointPolygonDistance([v.x, v.y], outline) <= v.size / 2) join(v.id, id);
   // Pads of one pin are one node: an exposed pad and its thermal vias.
-  for (const p of netPads) join(`pad:${p.ref}.${p.pin}`, `pin:${p.ref}.${p.pin}`);
+  for (const { p, id } of netPads) join(id, `pin:${p.ref}.${p.pin}`);
 
   const src = `pin:${from}`;
   const dst = `pin:${to}`;

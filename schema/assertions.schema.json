@@ -338,8 +338,8 @@
               "required": ["max"],
               "oneOf": [{ "required": ["pads"] }, { "required": ["anyOf"] }],
               "properties": {
-                "pads": { "type": "array", "minItems": 2, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "Pins as REF.PIN. A pin with several pads is measured at its nearest one." },
-                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 2, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative pin sets; the assertion passes when the smallest span is within the bound." },
+                "pads": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "Pins as REF.PIN. A pin with several pads is measured at its nearest one." },
+                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative pin sets; the assertion passes when the smallest span is within the bound." },
                 "max": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive bound on the tree's total gap, in millimetres." }
               }
             }
@@ -356,8 +356,8 @@
               "required": ["max"],
               "oneOf": [{ "required": ["pads"] }, { "required": ["anyOf"] }],
               "properties": {
-                "pads": { "type": "array", "minItems": 3, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "The loop's pins in order, as REF.PIN." },
-                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 3, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative loops; the assertion passes when the smallest is within the bound." },
+                "pads": { "type": "array", "minItems": 3, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "The loop's pins in order, as REF.PIN." },
+                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 3, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative loops; the assertion passes when the smallest is within the bound." },
                 "max": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive bound on the enclosed area, in square millimetres, every lobe counted." }
               }
             }

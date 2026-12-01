@@ -4,7 +4,7 @@
 
 ### Requirement: A task may start from a patched fixture
 
-A task MAY declare `setup.patch`: a patch file in the task directory that the runner SHALL apply to the copied fixture after `git init` and before the baseline commit, so the patched tree is the run's starting state and no diff assertion measures the patch. The patch SHALL be part of the task's manifest hash. A task with a patch SHALL record its own `baseline` counts for its starting state, and baseline-relative assertions SHALL compare against those counts instead of the fixture's. Validation SHALL refuse a task whose patch does not apply cleanly to its pinned fixture, or whose patched board or schematic will not load in the reference `kicad-cli`. A task without a patch SHALL keep its existing manifest hash.
+A task MAY declare `setup.patch`: a patch file in the task directory that the runner SHALL apply to the copied fixture after `git init` and before the baseline commit, so the patched tree is the run's starting state and no diff assertion measures the patch. The patch SHALL be part of the task's manifest hash. A task with a patch SHALL record its own `baseline` counts for its starting state: DRC counts when the patch changes the board, and ERC counts when it changes the schematic. Baseline-relative assertions SHALL compare against those counts instead of the fixture's. Validation SHALL refuse a task whose patch does not apply cleanly to its pinned fixture, or whose patched board or schematic will not load in the reference `kicad-cli`. A task without a patch SHALL keep its existing manifest hash.
 
 #### Scenario: The patch is starting state, not graded work
 
@@ -38,7 +38,7 @@ Validation SHALL check that no unplaced footprint's original coordinates appear 
 
 ### Requirement: Verification may refill zones
 
-A task MAY set `verification.refillZones`. When it is set, every DRC the scorer runs for that task SHALL refill zones on the scorer's copy before checking, and the task's recorded baseline SHALL be measured the same way. The sandbox itself SHALL NOT be modified.
+A task MAY set `verification.refillZones`. When it is set, every DRC the scorer runs for that task SHALL refill zones on the scorer's copy before checking, and the task SHALL record its own DRC `baseline`, measured the same way. The sandbox itself SHALL NOT be modified.
 
 #### Scenario: A part placed in a pour is graded on refilled copper
 
@@ -56,7 +56,7 @@ A task MAY set `verification.refillZones`. When it is set, every DRC the scorer 
 
 ### Requirement: Placement assertions grade reference-CLI geometry
 
-The vocabulary SHALL include four placement assertion types. Pad positions, sizes and nets SHALL come from the IPC-D-356 netlist the reference `kicad-cli` exports from a copy of the end-state board. Footprint origins SHALL come from the board file. A pad-based assertion SHALL be `unevaluable` without `kicad-cli`. A pin with several pads, such as an exposed pad with thermal vias, SHALL be measured at whichever of its pads gives the smallest result.
+The vocabulary SHALL include four placement assertion types. Pad positions and sizes SHALL come from the IPC-D-356 netlist the reference `kicad-cli` exports from a copy of the end-state board. Each pad's net and the footprint origins SHALL come from the board file, because the export keeps only a net name's last 14 characters. A pad-based assertion SHALL be `unevaluable` without `kicad-cli`. A pin with several pads, such as an exposed pad with thermal vias, SHALL be measured at whichever of its pads gives the smallest result.
 
 - **`footprint_on_board`** passes when every pad of every named footprint lies inside the board outline.
 - **`footprints_unmoved`** passes when every footprint not in its `except` list has the same position, rotation and side as at the baseline commit.
@@ -92,7 +92,7 @@ The vocabulary SHALL include four placement assertion types. Pad positions, size
 
 The vocabulary SHALL include three routing assertion types. Each measures copper on the end-state board as the scorer's DRC leaves it: refilled when the task sets `verification.refillZones`, as saved otherwise. A zone the run drew but could not fill therefore counts as the copper the fab would pour.
 
-**`net_path_width_min`** passes when the widest copper path on a net between two pins narrows to no less than `min` millimetres at its narrowest track. Pads, vias and zone fills join what they touch, and are never the narrowest point. Tracks join where an end lies within another track's width.
+**`net_path_width_min`** passes when the widest copper path on a net between two pins narrows to no less than `min` millimetres at its narrowest track. Pads, vias and zone fills join what their copper meets, and are never the narrowest point. Copper SHALL join where it overlaps, as KiCad's connectivity has it: tracks where one's end lies within both half-widths of the other, a track and a pad where the track's copper reaches the pad's outline, and a pad and a fill where the pad's outline meets the fill, thermal spokes included.
 
 **`drc_rule_clean`** passes when a rule named in the task's grading rules file raises no DRC violation.
 - The scorer SHALL append the task's rules after the project's own rules on its copy of the sandbox, and run DRC under the task's verification settings.

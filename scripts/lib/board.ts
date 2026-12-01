@@ -57,6 +57,12 @@ export interface Board {
   vias: Via[];
   fills: ZoneFill[];
   copperLayers: string[];
+  /**
+   * Each pad's net by `REF.PIN`, as the board file names it. The IPC-D-356
+   * export keeps only a net name's last 14 characters, so pads take their net
+   * from here (ipcd356.ts, `withBoardNets`).
+   */
+  padNets: Map<string, string>;
 }
 
 const num = (s: SexpNode | undefined): number => Number(s);
@@ -139,10 +145,17 @@ export function readBoard(text: string): Board {
   }
 
   const footprints = new Map<string, Footprint>();
+  const padNets = new Map<string, string>();
   for (const fp of children(root, 'footprint')) {
     const ref = footprintRef(fp);
     const at = child(fp, 'at');
     if (ref === undefined || !at) continue;
+    for (const pad of children(fp, 'pad')) {
+      const pin = String(pad[1] ?? '');
+      const net = netName(pad, table);
+      const key = `${ref}.${pin}`;
+      if (pin !== '' && net !== '' && !padNets.has(key)) padNets.set(key, net);
+    }
     footprints.set(ref, {
       ref,
       x: num(at[1]),
@@ -201,7 +214,7 @@ export function readBoard(text: string): Board {
     }
   }
 
-  return { footprints, outline: chainLoops(pieces), tracks, vias, fills, copperLayers };
+  return { footprints, outline: chainLoops(pieces), tracks, vias, fills, copperLayers, padNets };
 }
 
 // ---------------------------------------------------------------------------

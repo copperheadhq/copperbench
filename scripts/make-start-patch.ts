@@ -32,7 +32,8 @@ import { moveFootprint } from 'copperhead/dist/kicad/populate.js';
 import { child, children, parseSexp, type SexpNode } from 'copperhead/dist/kicad/sexp.js';
 
 import { git, gitCapture } from './lib/git.ts';
-import { parseIpcD356, type Pad } from './lib/ipcd356.ts';
+import { readBoard } from './lib/board.ts';
+import { parseIpcD356, withBoardNets, type Pad } from './lib/ipcd356.ts';
 import { findLeaks } from './lib/startstate.ts';
 import { runDrc, type VerificationReport } from './lib/verification.ts';
 
@@ -254,7 +255,10 @@ function countsOf(report: VerificationReport): Record<string, unknown> {
   };
   const errorTypes = by(report.violations, 'error');
   const warningTypes = by(report.violations, 'warning');
+  // Parity is allowlisted by type across severities, so a type reported at
+  // both error and warning counts both.
   const parityTypes = by(report.parity, 'error');
+  for (const [t, n] of Object.entries(by(report.parity, 'warning'))) parityTypes[t] = (parityTypes[t] ?? 0) + n;
   const sum = (o: Record<string, number>) => Object.values(o).reduce((a, n) => a + n, 0);
   return {
     errors: sum(errorTypes),
@@ -263,7 +267,7 @@ function countsOf(report: VerificationReport): Record<string, unknown> {
     ...(sum(warningTypes) > 0 ? { warningTypes } : {}),
     unconnectedItems: report.unconnected.length,
     schematicParity: report.parity.length,
-    ...(report.parity.length > 0 ? { schematicParityTypes: { ...parityTypes, ...by(report.parity, 'warning') } } : {}),
+    ...(report.parity.length > 0 ? { schematicParityTypes: parityTypes } : {}),
   };
 }
 
@@ -285,7 +289,7 @@ function main(taskId: string): void {
 
     const d356 = path.join(work, '..', `${path.basename(work)}.d356`);
     execFileSync('kicad-cli', ['pcb', 'export', 'ipcd356', '-o', d356, path.join(work, boardRel)], { stdio: 'ignore' });
-    const pads = parseIpcD356(readFileSync(d356, 'utf8'));
+    const pads = withBoardNets(parseIpcD356(readFileSync(d356, 'utf8')), readBoard(readFileSync(path.join(work, boardRel), 'utf8')).padNets);
     rmSync(d356, { force: true });
     for (const f of readdirSync(path.join(work, path.dirname(boardRel)))) {
       if (f.endsWith('.kicad_prl')) rmSync(path.join(work, path.dirname(boardRel), f));
@@ -307,15 +311,17 @@ function main(taskId: string): void {
 
     const patch = gitCapture(work, ['diff', '--no-color', '--no-ext-diff']);
     const taskDir = path.join(REPO, 'tasks', taskId);
-    writeFileSync(path.join(taskDir, 'start.patch'), patch);
+    const manifestPath = path.join(taskDir, 'task.json');
+    const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : undefined;
 
-    const report = runDrc(boardAbs, work, { refillZones: true });
-    if (report === undefined) throw new Error('the patched board does not load in kicad-cli');
+    // Measure the baseline the way the scorer will, before writing anything,
+    // so a board that will not load leaves the task's files as they were.
+    const report = runDrc(boardAbs, work, { refillZones: manifest?.verification?.refillZones === true });
+    if (report === undefined) throw new Error('the patched board does not load in kicad-cli; nothing was written');
     const drc = countsOf(report);
 
-    const manifestPath = path.join(taskDir, 'task.json');
-    if (existsSync(manifestPath)) {
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    writeFileSync(path.join(taskDir, 'start.patch'), patch);
+    if (manifest !== undefined) {
       manifest.baseline = { ...(manifest.baseline ?? {}), drc };
       writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     }

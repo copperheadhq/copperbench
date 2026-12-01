@@ -59,7 +59,7 @@ A **suite** is a named subset of tasks (`smoke`, `full`, or a custom selection).
 | `config` | Overrides written into the sandbox's `.copperhead/config.json`: `budgets`, `maxTurns`, `maxRepairCycles` |
 | `setup.commands` | LLM-free copperhead subcommands run before the baseline commit (3.1) |
 | `setup.patch` | `start.patch`, applied to the copied fixture before the baseline commit (3.1) |
-| `baseline` | The starting state's ERC and DRC counts, required with `setup.patch`; each kind given replaces the fixture's |
+| `baseline` | The starting state's ERC and DRC counts; each kind given replaces the fixture's. Required with `setup.patch`: `drc` when the patch changes the board, `erc` when it changes the schematic. `drc` is required with `verification.refillZones` |
 | `verification.refillZones` | When true, the scorer refills zones on its copy before every DRC and every copper measurement |
 | `caps.turns` | Hard turn cap for the run |
 | `caps.wallClockSec` | Hard wall-clock cap; exceeding it terminates the run and records the exit path |
@@ -167,7 +167,7 @@ Closed. Adding a type bumps the suite version (section 9).
 | `erc_no_new_violations` | optional `severity` | No ERC violation appears that is not in the recorded baseline (the task's, when it records one) |
 | `drc_no_new_violations` | optional `severity` | No DRC violation appears that is not in the recorded baseline (the task's, when it records one) |
 | `erc_clean` | optional `severity` | ERC over the end-state schematic reports nothing at that severity |
-| `drc_clean` | optional `severity` | DRC over the end-state board reports nothing at that severity, and no unrouted connection or parity issue |
+| `drc_clean` | optional `severity` | DRC over the end-state board reports nothing at that severity, and no unrouted connection or parity issue at any severity |
 | `check_clean` | | A full `copperhead check` over the sandbox exits 0 |
 | `drift_clean` | | The doc-drift check finds no mismatch between docs and the schematic |
 | `net_present` | `net` | A net of that name exists in the schematic |
@@ -193,7 +193,7 @@ Closed. Adding a type bumps the suite version (section 9).
 | `net_copper_area_max` | `net`, `max` | The net's tracks, vias and fills, minus its pads' copper, cover at most `max` mm² |
 | `drc_rule_clean` | `rule` | That rule in the task's `grading.kicad_dru` raises no DRC violation |
 
-**Where layout evidence comes from.** Pad positions, sizes and nets come from the IPC-D-356 netlist the reference `kicad-cli` exports from a copy of the end state. KiCad stores pads in their footprint's frame, so a grader that re-derived them would inherit any mistake in doing so. A pin with several pads, such as an exposed pad with its thermal vias, is measured at whichever pad gives the smallest result. Footprint origins and the outline are absolute in the board file and are read from it. Tracks, vias and fills are read from the board as the scorer's DRC left it, refilled when the task asks, so a pour the run could not fill still counts. A pad-based assertion is `unevaluable` without `kicad-cli`.
+**Where layout evidence comes from.** Pad positions and sizes come from the IPC-D-356 netlist the reference `kicad-cli` exports from a copy of the end state. KiCad stores pads in their footprint's frame, so a grader that re-derived them would inherit any mistake in doing so. Each pad's net comes from the board file, because the export keeps only a net name's last 14 characters. A pin with several pads, such as an exposed pad with its thermal vias, is measured at whichever pad gives the smallest result. Footprint origins and the outline are absolute in the board file and are read from it. Tracks, vias and fills are read from the board as the scorer's DRC left it, refilled when the task asks, so a pour the run could not fill still counts. A pad-based assertion is `unevaluable` without `kicad-cli`.
 
 **Grading rules** are KiCad DRC rules in the task directory, each named `grade:…`. The scorer appends them after the project's own rules on its copy, where KiCad's later-rule precedence means a run cannot relax them by editing the project's file, and attributes each violation to the rule KiCad's report names. They are never copied into the sandbox.
 
