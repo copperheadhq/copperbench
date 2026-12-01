@@ -23,6 +23,7 @@ import path from 'node:path';
 
 import { SCHEMA_VERSION, SUITE_VERSION, taskManifestHash } from './record.ts';
 import type { Verdict } from './score.ts';
+import { loadPricing, priceOf, type PriceTable } from './agent.ts';
 
 export type Tier = 'simple' | 'medium' | 'hard';
 export const TIERS: readonly Tier[] = ['simple', 'medium', 'hard'];
@@ -238,6 +239,8 @@ export interface Row {
   costPerTask: number | null;
   /** Runs in the row that carry a cost, for telling an uncosted route from a partly costed one. */
   costedRuns: number;
+  /** Why the route's runs record no cost, from its pricing.json entry (uncostedBecause); null otherwise. */
+  uncostedBecause: string | null;
   /** Mean wall clock per scoreable run (pass or fail), from the record's run.durationMs. */
   meanDurationMs: number | null;
   /** Mean output tokens per scoreable run, from the run-end stats; null when none recorded them. */
@@ -267,9 +270,9 @@ function costOf(rec: LoadedRecord): number | null {
  * different cost fidelity and pinning (STANDARD.md section 10), so those runs
  * never share a row or a cost column.
  */
-export function aggregate(records: LoadedRecord[]): Record<Tier, Row[]> {
+export function aggregate(records: LoadedRecord[], pricing?: PriceTable): Record<Tier, Row[]> {
   const out: Record<Tier, Row[]> = { simple: [], medium: [], hard: [] };
-  for (const tier of TIERS) out[tier] = rowsFor(records.filter((r) => r.record.task.tier === tier));
+  for (const tier of TIERS) out[tier] = rowsFor(records.filter((r) => r.record.task.tier === tier), pricing);
   return out;
 }
 
@@ -278,15 +281,15 @@ export function aggregate(records: LoadedRecord[]): Record<Tier, Row[]> {
  * in one row per model and route, each run weighted equally. The per-tier
  * tables keep the breakdown the standard requires.
  */
-export function aggregateOverall(records: LoadedRecord[]): Row[] {
-  return rowsFor(records);
+export function aggregateOverall(records: LoadedRecord[], pricing?: PriceTable): Row[] {
+  return rowsFor(records, pricing);
 }
 
 function mean(xs: number[]): number | null {
   return xs.length === 0 ? null : xs.reduce((a, x) => a + x, 0) / xs.length;
 }
 
-function rowsFor(records: LoadedRecord[]): Row[] {
+function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
   const byRoute = new Map<string, LoadedRecord[]>();
   for (const rec of records) {
     if (isHarness(rec)) continue;
@@ -331,6 +334,7 @@ function rowsFor(records: LoadedRecord[]): Row[] {
       records: recs.length,
       costPerTask: costUsd === null ? null : costUsd / recs.length,
       costedRuns: costs.filter((c) => c !== null).length,
+      uncostedBecause: priceOf(pricing, first.record.model?.id ?? first.record.run.model)?.uncostedBecause ?? null,
       meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
       meanTokensOut: mean(tokensOut),
       minRunsPerTask: Math.min(...perTask.values()),
@@ -426,8 +430,8 @@ export function buildLeaderboard(repoRoot: string, resultsDir: string): Leaderbo
       incomparable: incomparable.length,
       dates: [...new Set(records.map((r) => r.date))].sort(),
     },
-    tiers: aggregate(comparable),
-    overall: aggregateOverall(comparable),
+    tiers: aggregate(comparable, loadPricing(repoRoot)),
+    overall: aggregateOverall(comparable, loadPricing(repoRoot)),
     incomparable: incomparable
       .map(({ rec, reasons }) => ({ relPath: rec.relPath, model: rec.record.run.model, task: rec.record.task.id, reasons }))
       .sort((a, b) => a.relPath.localeCompare(b.relPath)),

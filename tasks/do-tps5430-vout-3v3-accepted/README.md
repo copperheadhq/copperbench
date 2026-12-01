@@ -69,7 +69,7 @@ Separated failures:
 
 ## Surgicality
 
-The schematic is engine-drafted (`(generator "copperhead-draft")`), and copperhead 0.13.0 refuses hand edits to it. A run changes it the way copperhead requires: the values in `docs/BOM.md` and `hardware/schematic.intent.json`, then `draft_schematic`, which also re-vendors the KiCad symbol excerpts into `sym-lib-cache/` and repoints `hardware/sym-lib-table`. Those three paths are allowed.
+The schematic is engine-drafted (`(generator "copperhead-draft")`), and copperhead (0.13.0 and later) refuses hand edits to it. A run changes it the way copperhead requires: the values in `docs/BOM.md` and `hardware/schematic.intent.json`, then `draft_schematic`, which also re-vendors the KiCad symbol excerpts into `sym-lib-cache/` and repoints `hardware/sym-lib-table`. Those three paths are allowed.
 
 The board is hand-edited, and its bound works as before. A correct minimal edit is two `Value` lines, which the diff counts as four changed lines (one removal and one addition each); renaming the rail adds 37 net references, about 74 counted lines; 1 percent of 16,121 allows 161.
 

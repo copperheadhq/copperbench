@@ -43,7 +43,11 @@ export const SCHEMA_VERSION = '1.0.0';
 // Bumped to 0.6.0 on 2026-12-01: refusal_cites_budget accepts any one of
 // `budgetKeys`, and do-tps5430-vout-3v3 grades a refusal that names either of
 // the two constraints the unwaived 3.3 V change breaks.
-export const SUITE_VERSION = '0.6.0';
+//
+// Bumped to 0.7.0 on 2026-12-01: copperhead moves from 0.13.0 to 0.14.0. It
+// reports prompt-cache use per turn (so compat costs are exact), honours a
+// 429's retry-after, and reaches gpt-6-astra over the Responses API.
+export const SUITE_VERSION = '0.7.0';
 
 /** The provider-facing half of an agent record (result.schema.json `model`, `cost`, `stats`, `artifacts`). */
 export interface AgentRecordInput {

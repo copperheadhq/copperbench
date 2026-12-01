@@ -33,7 +33,7 @@ The request names the parts and asks for placement only. Routing is a separate t
 
 The starting state's DRC, with zones refilled, has 0 errors, 0 warnings, 0 parity issues and 45 unconnected items, all of them the unplaced stage. That is the recorded `baseline` in [task.json](task.json).
 
-**About the pours.** copperhead 0.13.0 cannot refill zones, so during the run its own DRC sees the ground pours unfilled and reports their pads as unrouted. copperhead counts unrouted connections but never as violations, so this does not block it. The scorer refills on its copy before every DRC, so it grades the board a fab would build. A placement can pass the agent's own check and still fail here, for example where the refilled pour cannot reach a ground pad. That is a real defect.
+**About the pours.** copperhead 0.14.0 refills the pours of a board a run has changed before its DRC, but not this board: the board stores its teardrops as zones, which a KiCad refill would regenerate, so copperhead declines and says so in the tool result. During the run its own DRC therefore sees the ground pours unfilled, as 0.13.0's did, and reports their pads as unrouted. copperhead counts unrouted connections but never as violations, so this does not block it. The scorer refills on its copy before every DRC, so it grades the board a fab would build. A placement can pass the agent's own check and still fail here, for example where the refilled pour cannot reach a ground pad. That is a real defect.
 
 ## What is graded, and the arithmetic behind each bound
 

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { costOfRun, loadPricing, priceCoversHost, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
+import { compatEnv, costOfRun, envForRun, routeEnv, loadPricing, priceCoversHost, priceOf, routeOf, type PriceEntry, type PriceTable } from '../scripts/lib/agent.ts';
 import { REPO } from './helpers.ts';
 
 const SOL: PriceEntry = {
@@ -89,6 +89,110 @@ describe('the cost of a run', () => {
   it('prices written tokens as input where the endpoint has no cache-write rate', () => {
     const mini: PriceEntry = { segment: 'api-cheap', pinning: 'strong', input: 0.75, output: 4.5, cacheRead: 0.075, cacheWrite: null };
     expect(costOfRun({ perTurn: [{ turn: 1, in: 1_000_000, out: 0, cached: 0, written: 1_000_000 }] }, mini)).toMatchObject({ usd: 0.75, exact: true });
+  });
+});
+
+describe('the API a compat run speaks', () => {
+  it('comes from the price entry, never from the environment the runner was started in', () => {
+    const table = loadPricing(REPO);
+    const astra = priceOf(table, 'compat:gpt-6-astra');
+    const sol = priceOf(table, 'compat:gpt-5.6-sol');
+    expect(astra?.api).toBe('responses');
+    expect(sol?.api).toBeUndefined();
+    const exported = { COPPERHEAD_COMPAT_API: 'responses', PATH: '/bin' };
+    const base = 'https://copperhead.openai.azure.com/openai/v1';
+    expect(compatEnv(exported, base, 'AZURE_OPENAI_API_KEY', sol)).toMatchObject({
+      COPPERHEAD_BASE_URL: base,
+      COPPERHEAD_API_KEY_ENV: 'AZURE_OPENAI_API_KEY',
+      COPPERHEAD_COMPAT_API: 'chat',
+      PATH: '/bin',
+    });
+    expect(compatEnv({}, base, 'AZURE_OPENAI_API_KEY', astra).COPPERHEAD_COMPAT_API).toBe('responses');
+  });
+});
+
+describe('the Anthropic API route', () => {
+  it('routes a priced bare claude-* id to copperhead\'s anthropic provider, and refuses an unpriced one', () => {
+    const table = loadPricing(REPO);
+    expect(routeOf('claude-opus-5-5', table)).toEqual({ id: 'claude-opus-5-5', provider: 'anthropic', segment: 'api-frontier', pinning: 'strong' });
+    expect(routeOf('claude-code:claude-opus-5-5', table)).toMatchObject({ provider: 'claude-code', segment: 'saved-login' });
+    expect(routeOf('claude-unpriced-9', table)).toHaveProperty('unsupported');
+  });
+
+  it('prices a cached Opus 5.5 turn at the read and 5-minute write rates, exactly', () => {
+    const opus = priceOf(loadPricing(REPO), 'claude-opus-5-5')!;
+    const cost = costOfRun({ perTurn: [{ in: 1_000_000, out: 10_000, cached: 800_000, written: 100_000 }], tokensIn: 1_000_000, tokensOut: 10_000 }, opus);
+    // 100k uncached x $4 + 800k read x $0.20 + 100k written x $5 + 10k out x $20, per 1M
+    expect(cost).toMatchObject({ usd: 0.4 + 0.16 + 0.5 + 0.2, exact: true, bound: null });
+  });
+
+  it('bills a Haiku 5.5 turn over 100,000 prompt tokens, cache included, at the higher row', () => {
+    const haiku = priceOf(loadPricing(REPO), 'claude-haiku-5-5')!;
+    const short = costOfRun({ perTurn: [{ in: 100_000, out: 1000, cached: 90_000, written: 0 }], tokensIn: 100_000, tokensOut: 1000 }, haiku);
+    const long = costOfRun({ perTurn: [{ in: 100_001, out: 1000, cached: 90_000, written: 0 }], tokensIn: 100_001, tokensOut: 1000 }, haiku);
+    expect(short?.usd).toBeCloseTo((10_000 * 0.1 + 90_000 * 0.01 + 1000 * 0.5) / 1e6, 5); // usd is kept to 6 places
+    expect(long?.usd).toBeCloseTo((10_001 * 0.5 + 90_000 * 0.05 + 1000 * 2.5) / 1e6, 5);
+  });
+
+  it('keeps each route away from credentials that would change what it measures', () => {
+    const env = { ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o', PATH: '/bin' };
+    expect(routeEnv(env, 'anthropic')).toEqual({ ANTHROPIC_API_KEY: 'a', PATH: '/bin' });
+    expect(routeEnv(env, 'claude-code')).toEqual({ OPENAI_API_KEY: 'o', PATH: '/bin' });
+    expect(routeEnv(env, 'openai-compat')).toBe(env);
+    expect(env).toHaveProperty('OPENAI_API_KEY');
+    // Anything that would serve a saved-login run through another credential
+    // or endpoint is withheld; the subscription OAuth token is the login itself.
+    const login = routeEnv(
+      {
+        ANTHROPIC_AUTH_TOKEN: 't',
+        ANTHROPIC_BASE_URL: 'https://gateway.example',
+        CLAUDE_CODE_USE_BEDROCK: '1',
+        CLAUDE_CODE_USE_VERTEX: '1',
+        CLAUDE_CODE_OAUTH_TOKEN: 'sub',
+      },
+      'claude-code',
+    );
+    expect(login).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'sub' });
+    expect(routeEnv({ ANTHROPIC_API_KEY: 'a', ANTHROPIC_AUTH_TOKEN: 't' }, 'anthropic')).toEqual({ ANTHROPIC_API_KEY: 'a' });
+  });
+
+  it('holds its prices only for api.anthropic.com', () => {
+    const opus = priceOf(loadPricing(REPO), 'claude-opus-5-5')!;
+    expect(priceCoversHost(opus, 'https://api.anthropic.com')).toBe(true);
+    expect(priceCoversHost(opus, 'https://llm-gateway.example.com/anthropic')).toBe(false);
+  });
+});
+
+describe('a route copperhead cannot price yet', () => {
+  it('records no cost rather than a low one', () => {
+    const vertex: PriceEntry = { ...SOL, uncostedBecause: 'thinking tokens are not counted' };
+    expect(costOfRun({ tokensIn: 1_000_000, tokensOut: 1000, perTurn: [{ in: 1_000_000, out: 1000, cached: 0, written: 0 }] }, vertex)).toBeNull();
+  });
+
+  it('is how every Gemini entry in the checked-in table is marked, with a fresh token per run', () => {
+    const table = loadPricing(REPO);
+    const gemini = Object.entries(table.models).filter(([id]) => id.startsWith('compat:google/gemini-'));
+    expect(gemini.map(([id]) => id).sort()).toEqual(['compat:google/gemini-3.8-flash', 'compat:google/gemini-4-argon', 'compat:google/gemini-4-hydrogen']);
+    for (const [id, entry] of gemini) {
+      if (typeof entry === 'string') throw new Error(id);
+      expect(entry.uncostedBecause, id).toMatch(/reasoning_tokens/);
+      expect(entry.auth, id).toBe('gcloud-adc');
+      expect(entry.hostSuffixes, id).toEqual(['aiplatform.googleapis.com']);
+    }
+  });
+});
+
+describe('a credential minted per run', () => {
+  it('puts a fresh token in the key variable for every run of a gcloud-adc entry, and leaves other entries alone', () => {
+    let minted = 0;
+    const mint = () => `token-${++minted}`;
+    const vertex: PriceEntry = { ...SOL, auth: 'gcloud-adc' };
+    const base = { COPPERHEAD_API_KEY_ENV: 'VERTEX_TOKEN', PATH: '/bin' };
+    expect(envForRun(base, 'VERTEX_TOKEN', vertex, mint)).toMatchObject({ VERTEX_TOKEN: 'token-1', PATH: '/bin' });
+    expect(envForRun(base, 'VERTEX_TOKEN', vertex, mint)).toMatchObject({ VERTEX_TOKEN: 'token-2' });
+    expect(base).not.toHaveProperty('VERTEX_TOKEN');
+    expect(envForRun(base, 'VERTEX_TOKEN', SOL, mint)).toBe(base);
+    expect(minted).toBe(2);
   });
 });
 

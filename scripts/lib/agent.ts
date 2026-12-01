@@ -13,7 +13,7 @@
 // `--max-turns`, and the wall-clock cap, which copperhead does not have, is
 // enforced here by killing the run's whole process group.
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -54,6 +54,93 @@ export interface PriceEntry {
   longContext?: { aboveTokens: number; input: number; output: number; cacheRead?: number | null; cacheWrite?: number | null };
   /** Hostname suffixes the prices hold for; a compat run on any other host is refused. */
   hostSuffixes?: string[];
+  /**
+   * The OpenAI API the compat endpoint is reached over: `chat` (Chat
+   * Completions, the default) or `responses`. Part of the endpoint the entry
+   * names: some reasoning models take function tools only on `responses`.
+   */
+  api?: 'chat' | 'responses';
+  /**
+   * How the runner gets the endpoint's credential. `env` (the default): the
+   * key is already in the variable COPPERHEAD_API_KEY_ENV names. `gcloud-adc`:
+   * the endpoint takes a short-lived OAuth token (Vertex AI), which the runner
+   * mints from Application Default Credentials before every run, so each run
+   * starts with a fresh token however long the matrix is. copperhead reads
+   * the token once, so a single run that outlives it (ADC_TOKEN_LIFETIME_SEC)
+   * ends in provider-error and is recorded unscoreable, never as a model
+   * failure; the plan warns when a task's wall-clock cap allows that. The
+   * token goes only into copperhead's environment, never into a record or a
+   * log.
+   */
+  auth?: 'env' | 'gcloud-adc';
+  /**
+   * Why copperhead's figures cannot price this route, when they cannot. Such a
+   * run records a null cost rather than a figure known to be wrong; the
+   * leaderboard shows no cost for it.
+   */
+  uncostedBecause?: string;
+}
+
+/**
+ * The environment a compat run's copperhead gets: the endpoint, the name of
+ * the key's variable, and the API, each set explicitly. The API comes from the
+ * price entry, so an exported COPPERHEAD_COMPAT_API cannot change what a
+ * recorded run measured.
+ */
+export function compatEnv(base: NodeJS.ProcessEnv, baseURL: string, keyEnv: string, price: PriceEntry | undefined): NodeJS.ProcessEnv {
+  return { ...base, COPPERHEAD_BASE_URL: baseURL, COPPERHEAD_API_KEY_ENV: keyEnv, COPPERHEAD_COMPAT_API: price?.api ?? 'chat' };
+}
+
+/** How long an Application Default Credentials access token lasts (Google issues them for an hour). */
+export const ADC_TOKEN_LIFETIME_SEC = 3600;
+
+/** A Vertex AI access token from Application Default Credentials (`gcloud auth application-default login`). */
+export function mintAdcToken(): string {
+  const token = execFileSync('gcloud', ['auth', 'application-default', 'print-access-token'], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // A gcloud stalled on the network must not hang the runner.
+    timeout: 60_000,
+  }).trim();
+  if (!token) throw new Error('gcloud printed no access token');
+  return token;
+}
+
+/**
+ * The environment for one run: for an entry whose credential is minted
+ * (`auth: gcloud-adc`), a fresh token in the key variable; otherwise `env` as
+ * it is.
+ */
+export function envForRun(env: NodeJS.ProcessEnv, keyEnv: string, price: PriceEntry | undefined, mint: () => string = mintAdcToken): NodeJS.ProcessEnv {
+  return price?.auth === 'gcloud-adc' ? { ...env, [keyEnv]: mint() } : env;
+}
+
+/**
+ * Credentials a route must not see. copperhead fails a rate-limited direct
+ * Anthropic run over to OpenAI whenever OPENAI_API_KEY is set (its
+ * otherProvider), which would put another model's turns in the record; and a
+ * saved-login run handed an API key may be served through the key rather than
+ * the login it is recorded as. Each route gets an environment without them.
+ */
+const FOREIGN_KEYS: Record<string, string[]> = {
+  // The direct route is keyed by ANTHROPIC_API_KEY alone; a bearer token
+  // would be sent beside it.
+  anthropic: ['OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
+  // The saved login is what a claude-code record names. An API key, a bearer
+  // token, another endpoint, or a switch to Bedrock or Vertex would each serve
+  // the run through something else. (CLAUDE_CODE_OAUTH_TOKEN stays: it is a
+  // subscription login token.)
+  'claude-code': ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'],
+  codex: ['OPENAI_API_KEY'],
+};
+
+/** `env` without the credentials `provider` must not see (FOREIGN_KEYS). */
+export function routeEnv(env: NodeJS.ProcessEnv, provider: string): NodeJS.ProcessEnv {
+  const drop = FOREIGN_KEYS[provider];
+  if (drop === undefined) return env;
+  const out = { ...env };
+  for (const k of drop) delete out[k];
+  return out;
 }
 
 /** Whether a base URL's host is one the price entry was read for. */
@@ -99,6 +186,15 @@ export function priceOf(pricing: PriceTable | undefined, model: string): PriceEn
 export function routeOf(model: string, pricing?: PriceTable): ModelRoute | { unsupported: string } {
   const prefix = SAVED_LOGIN.find((p) => model === p || model.startsWith(`${p}:`));
   if (prefix !== undefined) return { id: model, provider: prefix, segment: 'saved-login', pinning: 'weak' };
+  // A bare claude-* id is copperhead's direct Anthropic API route, keyed by
+  // ANTHROPIC_API_KEY; it runs only when priced (D28).
+  if (/^claude-/.test(model)) {
+    const price = priceOf(pricing, model);
+    if (price === undefined || price.input === null || price.output === null) {
+      return { unsupported: `${model} has no price in pricing.json; add the Anthropic API's per-token prices before running it.` };
+    }
+    return { id: model, provider: 'anthropic', segment: price.segment, pinning: price.pinning };
+  }
   if (model.startsWith('compat:') && model.length > 'compat:'.length) {
     const price = priceOf(pricing, model);
     if (price === undefined || price.input === null || price.output === null) {
@@ -108,8 +204,8 @@ export function routeOf(model: string, pricing?: PriceTable): ModelRoute | { uns
   }
   return {
     unsupported:
-      `${model} is neither a saved-login route (${SAVED_LOGIN.map((p) => `${p}:<id>`).join(', ')}) nor a priced compat:<id> route. ` +
-      'Direct API routes need their own routing and cost from pricing.json, which is not wired yet (tasks.md 3.3).',
+      `${model} is neither a saved-login route (${SAVED_LOGIN.map((p) => `${p}:<id>`).join(', ')}), a priced claude-<id> ` +
+      'Anthropic API route, nor a priced compat:<id> route.',
   };
 }
 
@@ -131,7 +227,7 @@ export interface RunCost {
 }
 
 export function costOfRun(runEnd: Record<string, unknown> | undefined, price: PriceEntry): RunCost | null {
-  if (runEnd === undefined || price.input === null || price.output === null) return null;
+  if (runEnd === undefined || price.input === null || price.output === null || price.uncostedBecause) return null;
   type TurnFigures = { in: number; out: number; cached: number | undefined; written: number | undefined };
   const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
   const perTurn = Array.isArray(runEnd['perTurn']) ? (runEnd['perTurn'] as Array<Record<string, unknown>>) : [];
@@ -386,5 +482,6 @@ export function providerRuntime(repoRoot: string, provider: string): Record<stri
   };
   if (provider === 'claude-code') return { '@anthropic-ai/claude-agent-sdk': version('@anthropic-ai/claude-agent-sdk') };
   if (provider === 'codex') return { '@openai/codex-sdk': version('@openai/codex-sdk') };
+  if (provider === 'anthropic') return { '@anthropic-ai/sdk': version('@anthropic-ai/sdk') };
   return {};
 }
