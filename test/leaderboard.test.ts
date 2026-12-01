@@ -247,6 +247,16 @@ describe('harnessTable', () => {
 });
 
 describe('the checked-in records', () => {
+  it('names why a route records no cost, from its price entry, and only for such a route', () => {
+    const lb = buildLeaderboard(REPO, path.join(REPO, 'results'));
+    const flash = lb.overall.find((r) => r.model === 'compat:google/gemini-3.8-flash');
+    const sol = lb.overall.find((r) => r.model === 'compat:gpt-5.6-sol');
+    expect(flash?.costedRuns).toBe(0);
+    expect(flash?.uncostedBecause).toMatch(/reasoning_tokens/);
+    expect(sol?.uncostedBecause).toBeNull();
+    expect(sol?.costedRuns).toBe(sol?.runs);
+  });
+
   it('all satisfy schema/result.schema.json', () => {
     // The schema is the record's contract (STANDARD.md section 13). A record
     // on disk that fails it is a record a third party cannot read.

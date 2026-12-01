@@ -64,9 +64,13 @@ export interface PriceEntry {
    * How the runner gets the endpoint's credential. `env` (the default): the
    * key is already in the variable COPPERHEAD_API_KEY_ENV names. `gcloud-adc`:
    * the endpoint takes a short-lived OAuth token (Vertex AI), which the runner
-   * mints from Application Default Credentials before every run, so a matrix
-   * longer than a token's hour never runs on an expired one. The token goes
-   * only into copperhead's environment, never into a record or a log.
+   * mints from Application Default Credentials before every run, so each run
+   * starts with a fresh token however long the matrix is. copperhead reads
+   * the token once, so a single run that outlives it (ADC_TOKEN_LIFETIME_SEC)
+   * ends in provider-error and is recorded unscoreable, never as a model
+   * failure; the plan warns when a task's wall-clock cap allows that. The
+   * token goes only into copperhead's environment, never into a record or a
+   * log.
    */
   auth?: 'env' | 'gcloud-adc';
   /**
@@ -87,11 +91,16 @@ export function compatEnv(base: NodeJS.ProcessEnv, baseURL: string, keyEnv: stri
   return { ...base, COPPERHEAD_BASE_URL: baseURL, COPPERHEAD_API_KEY_ENV: keyEnv, COPPERHEAD_COMPAT_API: price?.api ?? 'chat' };
 }
 
+/** How long an Application Default Credentials access token lasts (Google issues them for an hour). */
+export const ADC_TOKEN_LIFETIME_SEC = 3600;
+
 /** A Vertex AI access token from Application Default Credentials (`gcloud auth application-default login`). */
 export function mintAdcToken(): string {
   const token = execFileSync('gcloud', ['auth', 'application-default', 'print-access-token'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    // A gcloud stalled on the network must not hang the runner.
+    timeout: 60_000,
   }).trim();
   if (!token) throw new Error('gcloud printed no access token');
   return token;
@@ -114,8 +123,14 @@ export function envForRun(env: NodeJS.ProcessEnv, keyEnv: string, price: PriceEn
  * the login it is recorded as. Each route gets an environment without them.
  */
 const FOREIGN_KEYS: Record<string, string[]> = {
-  anthropic: ['OPENAI_API_KEY'],
-  'claude-code': ['ANTHROPIC_API_KEY'],
+  // The direct route is keyed by ANTHROPIC_API_KEY alone; a bearer token
+  // would be sent beside it.
+  anthropic: ['OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
+  // The saved login is what a claude-code record names. An API key, a bearer
+  // token, another endpoint, or a switch to Bedrock or Vertex would each serve
+  // the run through something else. (CLAUDE_CODE_OAUTH_TOKEN stays: it is a
+  // subscription login token.)
+  'claude-code': ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX'],
   codex: ['OPENAI_API_KEY'],
 };
 

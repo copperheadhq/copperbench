@@ -140,6 +140,26 @@ describe('the Anthropic API route', () => {
     expect(routeEnv(env, 'claude-code')).toEqual({ OPENAI_API_KEY: 'o', PATH: '/bin' });
     expect(routeEnv(env, 'openai-compat')).toBe(env);
     expect(env).toHaveProperty('OPENAI_API_KEY');
+    // Anything that would serve a saved-login run through another credential
+    // or endpoint is withheld; the subscription OAuth token is the login itself.
+    const login = routeEnv(
+      {
+        ANTHROPIC_AUTH_TOKEN: 't',
+        ANTHROPIC_BASE_URL: 'https://gateway.example',
+        CLAUDE_CODE_USE_BEDROCK: '1',
+        CLAUDE_CODE_USE_VERTEX: '1',
+        CLAUDE_CODE_OAUTH_TOKEN: 'sub',
+      },
+      'claude-code',
+    );
+    expect(login).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'sub' });
+    expect(routeEnv({ ANTHROPIC_API_KEY: 'a', ANTHROPIC_AUTH_TOKEN: 't' }, 'anthropic')).toEqual({ ANTHROPIC_API_KEY: 'a' });
+  });
+
+  it('holds its prices only for api.anthropic.com', () => {
+    const opus = priceOf(loadPricing(REPO), 'claude-opus-5-5')!;
+    expect(priceCoversHost(opus, 'https://api.anthropic.com')).toBe(true);
+    expect(priceCoversHost(opus, 'https://llm-gateway.example.com/anthropic')).toBe(false);
   });
 });
 

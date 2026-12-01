@@ -32,6 +32,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  ADC_TOKEN_LIFETIME_SEC,
   compatEnv,
   envForRun,
   mintAdcToken,
@@ -319,6 +320,16 @@ async function main(argv: string[]): Promise<number> {
       console.error(`${r.id} is the Anthropic API route and needs ANTHROPIC_API_KEY, which is not set.`);
       return 2;
     }
+    if (provider === 'anthropic') {
+      // The SDK honours ANTHROPIC_BASE_URL; the prices hold only for the
+      // endpoint they were read for.
+      const endpoint = process.env['ANTHROPIC_BASE_URL']?.trim() || 'https://api.anthropic.com';
+      const price = priceOf(pricing, r.id);
+      if (price !== undefined && !priceCoversHost(price, endpoint)) {
+        console.error(`${r.id} is priced for ${price.hostSuffixes?.join(', ')}; ANTHROPIC_BASE_URL points at ${endpoint}, so its prices would not apply. Unset it to run this route.`);
+        return 2;
+      }
+    }
     // copperhead's compat route reads its endpoint from COPPERHEAD_BASE_URL and
     // its key from the variable COPPERHEAD_API_KEY_ENV names. The runner checks
     // both are there before spending anything, and never reads the key itself.
@@ -351,7 +362,7 @@ async function main(argv: string[]): Promise<number> {
         console.error(`${route.id} needs its key in the environment variable ${keyEnv}, which is not set.`);
         return 2;
       }
-      const base = compatEnv(process.env, baseURL, keyEnv, price);
+      const base = compatEnv(childEnv ?? process.env, baseURL, keyEnv, price);
       childEnv = base;
       runEnv = () => envForRun(base, keyEnv, price);
     }
@@ -423,7 +434,15 @@ async function main(argv: string[]): Promise<number> {
 
     for (let i = 0; i < repeats; i += 1) {
       if (route !== undefined) {
-        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date, env: runEnv(), pricing });
+        let env: NodeJS.ProcessEnv | undefined;
+        try {
+          env = runEnv();
+        } catch (err) {
+          // Every later run would fail the same way: stop cleanly, keeping the records already written.
+          console.error(`\ncould not mint a credential for ${route.id}: ${(err as Error).message.split('\n')[0]}; stopping`);
+          return 1;
+        }
+        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date, env, pricing });
         if (outcome !== 'pass') failures += 1;
         if (outcome === 'session-limit') {
           console.error('\nthe saved login reached its usage limit; stopping, since every later run would end the same way');
@@ -481,6 +500,9 @@ function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRo
     const caps = t.manifest['caps'] ?? {};
     worstSec += (caps.wallClockSec ?? 0) * repeats;
     console.log(`  ${t.id}  [${t.manifest['tier']}]  ${t.assertions.length} assertions, caps ${caps.turns} turns / ${caps.wallClockSec} s`);
+    if (route !== undefined && priceOf(pricing, route.id)?.auth === 'gcloud-adc' && (caps.wallClockSec ?? 0) > ADC_TOKEN_LIFETIME_SEC) {
+      console.log(`    note: its ${caps.wallClockSec} s cap outlives a ${ADC_TOKEN_LIFETIME_SEC} s ADC token; a run that long would end unscoreable`);
+    }
   }
   if (route === undefined) {
     console.log('estimated provider cost: $0.00 (no provider is called in this mode)');
