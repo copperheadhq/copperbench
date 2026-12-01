@@ -1,0 +1,49 @@
+{
+  "_comment": "Reference route: the fixture's own rev E SW, BOOT and FB tracks, restored. The GND stitching vias the start patch removed are not part of the requested routing and are not restored.",
+  "replacements": [
+    {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "from": "\t(via\n\t\t(at 133.35 125.9)",
+      "to": "\t(segment\n\t\t(start 119.675 128.405)\n\t\t(end 118.675 129.405)\n\t\t(width 0.25)\n\t\t(layer \"F.Cu\")\n\t\t(net \"FB\")\n\t\t(uuid \"5c63a004-9951-432f-b582-5343d0be78c0\")\n\t)\n\t(segment\n\t\t(start 120.325 127.2)\n\t\t(end 120.325 128.405)\n\t\t(width 0.25)\n\t\t(layer \"F.Cu\")\n\t\t(net \"FB\")\n\t\t(uuid \"bdc01aed-171d-4b82-a89b-ad35afb8d912\")\n\t)\n\t(segment\n\t\t(start 120.325 128.405)\n\t\t(end 119.675 128.405)\n\t\t(width 0.25)\n\t\t(layer \"F.Cu\")\n\t\t(net \"FB\")\n\t\t(uuid \"d4d4ac43-378e-43f9-a723-7247dc6941f7\")\n\t)\n\t(segment\n\t\t(start 118.675 129.405)\n\t\t(end 117 129.405)\n\t\t(width 0.25)\n\t\t(layer \"F.Cu\")\n\t\t(net \"FB\")\n\t\t(uuid \"d6867dc7-0e3f-4d13-bb6e-5aaf91a154de\")\n\t)\n\t(segment\n\t\t(start 123.3 128.405)\n\t\t(end 120.325 128.405)\n\t\t(width 0.25)\n\t\t(layer \"F.Cu\")\n\t\t(net \"FB\")\n\t\t(uuid \"ef0cec62-37ff-49fb-ad36-ce7233ede6c6\")\n\t)\n\t(segment\n\t\t(start 128.699999 124.595)\n\t\t(end 129.9 124.595)\n\t\t(width 1)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"1c62860c-4c76-442e-acd1-58ac2af55a8c\")\n\t)\n\t(segment\n\t\t(start 141.8 124.8)\n\t\t(end 141.8 126)\n\t\t(width 2)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"56314b23-4b4b-416d-9965-12f19c3ee7f0\")\n\t)\n\t(segment\n\t\t(start 129.9 124.595)\n\t\t(end 130.495 124)\n\t\t(width 1)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"691058a8-5284-4160-8bd4-4ebdd6b62de0\")\n\t)\n\t(segment\n\t\t(start 130.495 124)\n\t\t(end 136.4 124)\n\t\t(width 2)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"7fd16f0d-b0ee-4be5-8de1-9ce517fc2660\")\n\t)\n\t(segment\n\t\t(start 126.775 122.3)\n\t\t(end 128.7 122.3)\n\t\t(width 0.5)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"a1b2c3d4-0001-4000-8000-000000000003\")\n\t)\n\t(segment\n\t\t(start 128.7 122.3)\n\t\t(end 128.7 124.595)\n\t\t(width 0.5)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"a1b2c3d4-0001-4000-8000-000000000004\")\n\t)\n\t(segment\n\t\t(start 128.699999 122.3)\n\t\t(end 129.3 122.3)\n\t\t(width 0.5)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"ba534799-c9d9-4e42-85f1-693f9c29ab5d\")\n\t)\n\t(segment\n\t\t(start 137 124.8)\n\t\t(end 141.8 124.8)\n\t\t(width 2)\n\t\t(layer \"F.Cu\")\n\t\t(net \"SW\")\n\t\t(uuid \"c1c756b7-bd56-4878-acdd-e3572545b032\")\n\t)\n\t(segment\n\t\t(start 123.3 122.7)\n\t\t(end 123.7 122.3)\n\t\t(width 0.4)\n\t\t(layer \"F.Cu\")\n\t\t(net \"/BOOT\")\n\t\t(uuid \"566ad936-ee88-4000-8a9f-17afbe4d1cfa\")\n\t)\n\t(segment\n\t\t(start 123.3 124.595)\n\t\t(end 123.3 122.7)\n\t\t(width 0.4)\n\t\t(layer \"F.Cu\")\n\t\t(net \"/BOOT\")\n\t\t(uuid \"a1b2c3d4-0001-4000-8000-000000000001\")\n\t)\n\t(segment\n\t\t(start 123.7 122.3)\n\t\t(end 125.225 122.3)\n\t\t(width 0.4)\n\t\t(layer \"F.Cu\")\n\t\t(net \"/BOOT\")\n\t\t(uuid \"a1b2c3d4-0001-4000-8000-000000000002\")\n\t)\n\t(via\n\t\t(at 133.35 125.9)",
+      "all": false
+    },
+    {
+      "path": "docs/CHANGELOG.md",
+      "from": "Append-only, newest first. One entry per committed copperhead run.\n\n",
+      "to": "Append-only, newest first. One entry per committed copperhead run.\n\n## 2026-11-30 — SW, BOOT and FB routed\n\n- Change: route-power-stage\n- Files: tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md\n- SW leaves PH at 1 mm, widens to 2 mm along to D3's cathode and on to L1; a 0.5 mm branch serves the boot capacitor and TP5. BOOT runs 4 mm to C4. FB runs west from VSENSE to the divider and TP6, away from SW.\n- ERC and DRC (zones refilled outside copperhead): clean.\n\n",
+      "all": false
+    }
+  ],
+  "transcript": [
+    {
+      "type": "run-start",
+      "task": "do-tps5430-route-power-stage",
+      "mode": "do",
+      "llmCache": false
+    },
+    {
+      "type": "edit",
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "summary": "added 16 tracks: 8 on SW, 3 on BOOT, 5 on FB"
+    },
+    {
+      "type": "verify",
+      "erc": "pass",
+      "drc": "pass"
+    },
+    {
+      "type": "commit",
+      "files": [
+        "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+        "docs/CHANGELOG.md"
+      ]
+    },
+    {
+      "type": "run-end",
+      "exitPath": "done",
+      "turns": 18,
+      "repairCycles": 1
+    }
+  ],
+  "commit": true
+}

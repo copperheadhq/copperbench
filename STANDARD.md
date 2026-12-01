@@ -32,10 +32,14 @@ A **task** is a directory:
 
 ```
 tasks/<task-id>/
-  task.json        # what to run, against what, under what limits
-  assertions.json  # how it is graded
-  README.md        # what this task is testing, and the trap it sets
+  task.json          # what to run, against what, under what limits
+  assertions.json    # how it is graded
+  README.md          # what this task is testing, and the trap it sets
+  start.patch        # optional: the starting state, when the fixture is not it (3.1)
+  grading.kicad_dru  # optional: KiCad DRC rules that drc_rule_clean grades (6)
 ```
+
+Nothing else belongs in a task directory. The two optional files are data, pinned by the task's manifest hash like the rest.
 
 A **run** is one execution of one task by one model, in its own sandbox.
 A **repeat** is one of the N runs of the same (task, model) pair.
@@ -53,6 +57,10 @@ A **suite** is a named subset of tasks (`smoke`, `full`, or a custom selection).
 | `request` | The prompt string for `do` and `sync`, or the brief path for `create` |
 | `expectedOutcome` | `edit`, `refusal`, or `flag` (section 5) |
 | `config` | Overrides written into the sandbox's `.copperhead/config.json`: `budgets`, `maxTurns`, `maxRepairCycles` |
+| `setup.commands` | LLM-free copperhead subcommands run before the baseline commit (3.1) |
+| `setup.patch` | `start.patch`, applied to the copied fixture before the baseline commit (3.1) |
+| `baseline` | The starting state's ERC and DRC counts; each kind given replaces the fixture's. Required with `setup.patch`: `drc` when the patch changes the board, `erc` when it changes the schematic. `drc` is required with `verification.refillZones` |
+| `verification.refillZones` | When true, the scorer refills zones on its copy before every DRC and every copper measurement |
 | `caps.turns` | Hard turn cap for the run |
 | `caps.wallClockSec` | Hard wall-clock cap; exceeding it terminates the run and records the exit path |
 | `tags` | Acceptance criteria and capabilities exercised, for coverage reporting |
@@ -81,13 +89,17 @@ An assertion type outside the vocabulary is a **validation error**, not a skippe
 Each (task, model, repeat) gets its own sandbox:
 
 1. Copy the pinned fixture into a temporary directory **outside** the copperhead repository.
-2. `git init`, and run the task's `setup.commands` if it declares any.
+2. `git init`, apply the task's `setup.patch` if it declares one, and run its `setup.commands` if it declares any.
 3. Write `.copperhead/config.json` from the task's `config` block, with `llmCache: false`.
 4. Commit everything as the **baseline commit**, record its SHA.
 5. Run the task's command against the model under test.
 6. Preserve the sandbox and its `.copperhead/runs/<ts>/` on failure, so the run can be re-scored later.
 
 **Setup commands** may only be copperhead subcommands that are contractually LLM-free and network-free, which today means `init`. They run before the baseline commit, so their output is part of the starting state and the diff assertions measure only the graded run. This keeps fixtures minimal: freezing scaffolded docs into a fixture would pin them to whatever the scaffold looked like on the day the fixture was cut, and the scaffold is not what the task is testing. The copperhead version is part of the comparability stamp, so a scaffold change is visible as a version difference rather than a silent shift.
+
+**A start patch** defines a starting state the fixture does not provide, such as a board with its power stage unplaced. It is applied before the baseline commit, so the diff assertions measure only the run. It is data, written once by a script and reviewed like any task file, and validation refuses it unless it applies cleanly to the pinned fixture and the patched design loads in the reference `kicad-cli`. A starting state must not carry its own answer: when the patch unplaces footprints or unroutes nets, validation fails if any original footprint position or any end of a removed track appears anywhere in the patched tree. Because the patch changes what the baseline-relative assertions compare against, a patched task records its own `baseline`, measured the way the scorer measures it.
+
+**Zone refill.** copperhead cannot refill copper pours, and a pour left stale both leaks the copper that was removed and raises false shorts around anything moved into it. A task whose starting state strips the fills therefore sets `verification.refillZones`. The scorer then refills on its own copy before each DRC, and measures copper on the refilled board, never touching the sandbox.
 
 The runner never modifies the copperhead working tree. Repeats never share a sandbox: a repeat that inherited a previous attempt's partial work would measure something other than the task.
 
@@ -152,10 +164,10 @@ Closed. Adding a type bumps the suite version (section 9).
 
 | Type | Args | Passes when |
 | --- | --- | --- |
-| `erc_no_new_violations` | optional `severity` | No ERC violation appears that is not in the fixture's recorded baseline |
-| `drc_no_new_violations` | optional `severity` | No DRC violation appears that is not in the fixture's recorded baseline |
-| `erc_clean` | | ERC over the end-state schematic reports no violations |
-| `drc_clean` | | DRC over the end-state board reports no violations |
+| `erc_no_new_violations` | optional `severity` | No ERC violation appears that is not in the recorded baseline (the task's, when it records one) |
+| `drc_no_new_violations` | optional `severity` | No DRC violation appears that is not in the recorded baseline (the task's, when it records one) |
+| `erc_clean` | optional `severity` | ERC over the end-state schematic reports nothing at that severity |
+| `drc_clean` | optional `severity` | DRC over the end-state board reports nothing at that severity, and no unrouted connection or parity issue at any severity |
 | `check_clean` | | A full `copperhead check` over the sandbox exits 0 |
 | `drift_clean` | | The doc-drift check finds no mismatch between docs and the schematic |
 | `net_present` | `net` | A net of that name exists in the schematic |
@@ -168,6 +180,24 @@ Closed. Adding a type bumps the suite version (section 9).
 | `doc_row_matches` | `doc`, `key`, `column`, `pattern` | The named table row's column matches the pattern |
 | `doc_contains` | `doc`, `pattern` | The document matches the pattern |
 | `constraint_registered` | `key`, optional `source`, optional `affects` | `.copperhead/constraints.json` carries that entry |
+
+### Layout assertions
+
+| Type | Args | Passes when |
+| --- | --- | --- |
+| `footprint_on_board` | `refdes[]` | Every pad of every named footprint lies inside the Edge.Cuts outline |
+| `footprints_unmoved` | optional `except[]` | Every other footprint keeps its baseline origin, rotation and side |
+| `pad_span_max` | `pads[]` or `anyOf[][]`, `max` | The shortest tree of copper gaps joining the pins is at most `max` mm (with `anyOf`, the smallest of the sets) |
+| `pad_loop_area_max` | `pads[]` or `anyOf[][]`, `max` | The area the pin centres enclose in order, every lobe counted, is at most `max` mm² |
+| `net_path_width_min` | `net`, `from`, `to`, `min` | The widest copper path on the net between the two pins narrows to no less than `min` mm at its narrowest track |
+| `net_copper_area_max` | `net`, `max` | The net's tracks, vias and fills, minus its pads' copper, cover at most `max` mm² |
+| `drc_rule_clean` | `rule` | That rule in the task's `grading.kicad_dru` raises no DRC violation |
+
+**Where layout evidence comes from.** Pad positions and sizes come from the IPC-D-356 netlist the reference `kicad-cli` exports from a copy of the end state. KiCad stores pads in their footprint's frame, so a grader that re-derived them would inherit any mistake in doing so. Each pad's net comes from the board file, because the export keeps only a net name's last 14 characters. A pin with several pads, such as an exposed pad with its thermal vias, is measured at whichever pad gives the smallest result. Footprint origins and the outline are absolute in the board file and are read from it. Tracks, vias and fills are read from the board as the scorer's DRC left it, refilled when the task asks, so a pour the run could not fill still counts. A pad-based assertion is `unevaluable` without `kicad-cli`.
+
+**Grading rules** are KiCad DRC rules in the task directory, each named `grade:…`. The scorer appends them after the project's own rules on its copy, where KiCad's later-rule precedence means a run cannot relax them by editing the project's file, and attributes each violation to the rule KiCad's report names. They are never copied into the sandbox.
+
+**Layout proxies are calibrated, and say so.** A loop through pad centres is a placement-level stand-in for a routed loop, and a span is a stand-in for conductor length. Each bound sits between a measured correct layout and a measured bad one, with both numbers and the datasheet guidance it quantifies in the note. Where the design record states a requirement the bound can be derived from, the bound is that derivation. Otherwise it is the geometric mean of the worst correct and best bad measurement, rounded to two significant figures. A task ships a correct layout other than its reference solution, which must pass every required assertion, and a proxy that cannot separate correct from bad on its board is not graded.
 
 ### Diff assertions
 

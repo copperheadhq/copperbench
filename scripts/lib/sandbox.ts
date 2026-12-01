@@ -16,6 +16,12 @@ export interface SandboxOptions {
   treeDir: string;
   /** Task `config` block, written to .copperhead/config.json. */
   config?: Record<string, unknown> | undefined;
+  /**
+   * Absolute path to the task's `start.patch`, applied with `git apply` right
+   * after `git init`. It defines a starting state the fixture does not
+   * provide, so it lands in the baseline commit and no diff measures it.
+   */
+  patchFile?: string | undefined;
   /** Task `setup.commands`, run before the baseline commit. */
   setupCommands?: string[] | undefined;
   /** Runs setup commands. Returns false when the tool is unavailable. */
@@ -78,6 +84,10 @@ function populate(dir: string, opts: SandboxOptions): Sandbox {
   git(dir, ['config', 'user.email', 'benchmark@copperbench.invalid']);
   git(dir, ['config', 'user.name', 'copperbench']);
 
+  // A patch that does not apply is a task defect, not a run outcome: the run
+  // would not start from the state the task describes, so nothing is graded.
+  if (opts.patchFile !== undefined) applyStartPatch(dir, opts.patchFile);
+
   // llmCache is forced off and is not settable by a task: a cached turn would
   // manufacture determinism the model does not have.
   const config = { ...(opts.config ?? {}), llmCache: false };
@@ -120,4 +130,18 @@ function populate(dir: string, opts: SandboxOptions): Sandbox {
       if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Apply a task's start patch to a sandbox (or any copy of a fixture tree).
+ * Exported for validation, which applies every patch to a scratch copy of its
+ * pinned fixture before any run may use it.
+ */
+export function applyStartPatch(dir: string, patchFile: string): void {
+  if (!existsSync(patchFile)) throw new Error(`start patch not found: ${patchFile}`);
+  try {
+    gitCapture(dir, ['apply', '--whitespace=nowarn', patchFile]);
+  } catch (err) {
+    throw new Error(`start patch ${path.basename(patchFile)} does not apply: ${(err as Error).message.trim()}`);
+  }
 }

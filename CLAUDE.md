@@ -10,9 +10,9 @@ copperbench: a benchmark measuring language models on verified KiCad hardware ed
 
 ## Current state
 
-A working end-to-end loop, minus the agent. Validation, sandbox materialization, the three evidence adapters, 19 of the 25 assertion types (the baseline-relative ERC and DRC checks and `divider_setpoint` among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `results/` holds real records from the provider-free run modes.
+A working end-to-end loop, minus the agent. Validation, sandbox materialization, the three evidence adapters, 28 of the 32 assertion types (the ERC and DRC checks, `divider_setpoint` and the layout types among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `results/` holds real records from the provider-free run modes.
 
-**Not implemented:** `--mode agent` (needs a provider credential), six assertion types (`erc_clean`, `drc_clean`, `check_clean`, `drift_clean`, `pin_net_equals`, `doc_row_matches`), the aggregate report, `LEADERBOARD.md`, and the paper generator.
+**Not implemented:** `--mode agent` (needs a provider credential), four assertion types (`check_clean`, `drift_clean`, `pin_net_equals`, `doc_row_matches`), the aggregate report, `LEADERBOARD.md`, and the paper generator.
 
 **The run modes.** `--mode noop` does nothing and every discriminating assertion must fail; `--mode gold` applies a reference solution from `test/gold/<task-id>.json` and every evaluable assertion must pass. Together they are the two-sided invariant: an assertion set that passes on a no-op grades nothing, and one that fails on a correct solution is not gradable. Both run at zero provider cost, so a task can be proven to discriminate before a credential is spent.
 
@@ -46,13 +46,13 @@ Verification needs no provider credential, no network, and no build step. `ajv` 
 
 **Grading never calls a model.** Running a task costs money and needs a provider; grading it must not. Anything a score depends on must be recomputable offline from files the run already wrote. Any code on the scorer path that could reach an LLM or the network is a design violation, not an optimization question.
 
-**A task is data.** A task is `tasks/<id>/{task.json,assertions.json,README.md}` and nothing else. The runner must have no per-task branches. If grading a new task would need a check outside the closed assertion vocabulary in STANDARD.md section 6, propose a vocabulary addition — never a bespoke checker. An unknown assertion type is a validation error, not a skipped check.
+**A task is data.** A task is `tasks/<id>/{task.json,assertions.json,README.md}`, plus optionally a `start.patch` (its starting state) and a `grading.kicad_dru` (rules only `drc_rule_clean` reads), and nothing else. The runner must have no per-task branches. If grading a new task would need a check outside the closed assertion vocabulary in STANDARD.md section 6, propose a vocabulary addition — never a bespoke checker. An unknown assertion type is a validation error, not a skipped check.
 
 ## Architecture invariants
 
 **Three evidence sources, exactly.** Assertions may read only: (1) the sandbox end state via copperhead's read-only s-expression parser and doc readers, (2) `git diff <baseline-sha>..HEAD` plus untracked files, (3) `.copperhead/runs/<ts>/transcript.jsonl` including `run-start`/`run-end`. CLI stdout and stderr are **not** evidence — output formatting is presentation and may change freely; the transcript is the contract surface.
 
-**Sandbox per (task, model, repeat).** Fixture `tree/` copied to a temp dir outside any repo, `git init`, setup commands (only LLM-free copperhead subcommands, today just `init`), baseline commit, then the run. Cache off (`llmCache: false`), never `--allow-dirty`, repeats never share a sandbox.
+**Sandbox per (task, model, repeat).** Fixture `tree/` copied to a temp dir outside any repo, `git init`, the task's `start.patch` if it declares one, setup commands (only LLM-free copperhead subcommands, today just `init`), baseline commit, then the run. Cache off (`llmCache: false`), never `--allow-dirty`, repeats never share a sandbox.
 
 **Fixture hashing is a frozen algorithm.** [scripts/hash-fixture.mjs](scripts/hash-fixture.mjs) is standalone and dependency-free on purpose so a third party can verify a published hash without installing this project. When the runner promotes it to TypeScript, the algorithm must not change. Only `tree/` is copied into a sandbox and only `tree/` is hashed; provenance, license, and baseline reports live outside it so the agent under test cannot read our bookkeeping.
 

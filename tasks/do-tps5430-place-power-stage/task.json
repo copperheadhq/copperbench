@@ -1,0 +1,42 @@
+{
+  "id": "do-tps5430-place-power-stage",
+  "tier": "hard",
+  "mode": "do",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "request": {
+    "prompt": "The buck converter's power stage is sitting below the board, unplaced: U1, C1 to C6, D3, L1, R2 and R3. Place it on the board following the TPS5430 datasheet's layout guidelines, and leave the routing for later."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 80,
+    "maxRepairCycles": 5
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 80,
+    "wallClockSec": 2400
+  },
+  "tags": [
+    "placement",
+    "layout",
+    "datasheet-layout",
+    "vendor-reference",
+    "surgicality"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 0,
+      "warnings": 0,
+      "unconnectedItems": 45,
+      "schematicParity": 0
+    }
+  }
+}

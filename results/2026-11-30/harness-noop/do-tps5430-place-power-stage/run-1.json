@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.4.0",
+  "task": {
+    "id": "do-tps5430-place-power-stage",
+    "tier": "hard",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "run": {
+    "model": "harness:noop",
+    "repeat": 1,
+    "runMode": "noop",
+    "llmCache": false,
+    "baselineSha": "c5e3fdbfea6e3adf2e369d36062a471bb0a43d77",
+    "durationMs": 3524,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.4865,
+  "failureCategory": "wrong-target",
+  "firstFailedRequired": "stage-on-board",
+  "assertions": [
+    {
+      "id": "stage-on-board",
+      "type": "footprint_on_board",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "U1 at (104.00, 150.00) has 19 pad(s) outside the board; C1 at (113.00, 150.00) has 2 pad(s) outside the board; C2 at (122.00, 150.00) has 2 pad(s) outside the board; C3 at (131.00, 150.00) has 2 pad(s) outside the board; C4 at (140.00, 150.00) has 2 pad(s) outside the board; C5 at (107.00, 164.00) has 2 pad(s) outside the board; C6 at (149.00, 150.00) has 2 pad(s) outside the board; D3 at (124.00, 164.00) has 2 pad(s) outside the board; L1 at (141.00, 164.00) has 2 pad(s) outside the board; R2 at (158.00, 150.00) has 2 pad(s) outside the board; R3 at (167.00, 150.00) has 2 pad(s) outside the board (outline x 100.00 to 160.00, y 100.00 to 140.00)"
+    },
+    {
+      "id": "input-cap-at-vin",
+      "type": "pad_span_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "span 3.47 mm (C1.1–U1.7 3.47), the smallest of 2, over 2.7 mm"
+    },
+    {
+      "id": "bypass-loop",
+      "type": "pad_loop_area_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "loop C1.1→U1.7→U1.6→C1.2 encloses 4.00 mm² (others: C2.1→U1.7→U1.6→C2.2 9.71), within 11 mm²"
+    },
+    {
+      "id": "catch-diode-loop",
+      "type": "pad_loop_area_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "loop C1.1→U1.7→U1.8→D3.1→D3.2→C1.2 encloses 91.91 mm² (others: C2.1→U1.7→U1.8→D3.1→D3.2→C2.2 157.64), over 42 mm²"
+    },
+    {
+      "id": "switch-node-span",
+      "type": "pad_span_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "span 41.89 mm (U1.8–D3.1 18.32, D3.1–L1.1 12.05, L1.1–C4.2 11.52), over 14 mm"
+    },
+    {
+      "id": "boot-cap-close",
+      "type": "pad_span_max",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "span 36.72 mm (C4.1–U1.1 36.72), over 4.1 mm"
+    },
+    {
+      "id": "output-cap-at-inductor",
+      "type": "pad_span_max",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "span 10.15 mm (L1.2–C6.1 10.15), the smallest of 2, over 7.6 mm"
+    },
+    {
+      "id": "divider-at-vsense",
+      "type": "pad_span_max",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "span 62.91 mm (U1.4–R2.2 56.36, R2.2–R3.1 6.55), over 12 mm"
+    },
+    {
+      "id": "rest-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint outside [U1, C1, C2, C3, C4, C5, C6, D3, L1, R2, R3] is where it started"
+    },
+    {
+      "id": "no-new-drc-errors",
+      "type": "drc_no_new_violations",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "1 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "0/11498 lines changed (0.00% ≤ 2.00%)"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "fail",
+      "detail": "0 commit(s), expected exactly 1"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path done"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.4.0",
+    "taskManifestHash": "8d6c0313a138620697f74f949ab1cf9690e4a6f3cc4403d7dad11ad98403da42",
+    "fixtureSha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407",
+    "copperheadVersion": "0.13.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  }
+}

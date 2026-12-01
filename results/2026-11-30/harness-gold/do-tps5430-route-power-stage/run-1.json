@@ -1,0 +1,144 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.4.0",
+  "task": {
+    "id": "do-tps5430-route-power-stage",
+    "tier": "hard",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "run": {
+    "model": "harness:gold",
+    "repeat": 1,
+    "runMode": "gold",
+    "llmCache": false,
+    "baselineSha": "9c7ebb14bf9c1bbc4a336a82199e2c8bc4c56a40",
+    "durationMs": 7445,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "routed-and-clean",
+      "type": "drc_clean",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "DRC clean at error+, nothing unrouted"
+    },
+    {
+      "id": "sw-path-to-inductor",
+      "type": "net_path_width_min",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "widest SW path U1.8 to L1.1 narrows to 1 mm, at least 0.45 mm"
+    },
+    {
+      "id": "sw-path-to-diode",
+      "type": "net_path_width_min",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "widest SW path U1.8 to D3.1 narrows to 1 mm, at least 0.45 mm"
+    },
+    {
+      "id": "boot-short",
+      "type": "drc_rule_clean",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "rule grade:boot-length raised no violation"
+    },
+    {
+      "id": "fb-away-from-sw",
+      "type": "drc_rule_clean",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "rule grade:fb-away-from-sw raised no violation"
+    },
+    {
+      "id": "sw-copper-small",
+      "type": "net_copper_area_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "SW routed copper 22.66 mm² (F.Cu 22.66), pads excluded, within 30 mm²"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "3 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "128/13047 lines changed (0.98% ≤ 4.00%)"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path done"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.4.0",
+    "taskManifestHash": "6d9ffc308cd56ca6226e66afa5f1c540d22b8eaed77f673fbf67ba55551a0e25",
+    "fixtureSha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407",
+    "copperheadVersion": "0.13.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  }
+}

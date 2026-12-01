@@ -10,18 +10,20 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { evaluate, HANDLERS, type Outcome } from '../scripts/lib/assertions.ts';
 import { kicadCliAvailable, runDrc } from '../scripts/lib/verification.ts';
 import { buildRecord, writeRecord, RecordSchemaError, SecretInRecordError, taskManifestHash } from '../scripts/lib/record.ts';
 import { scoreRun } from '../scripts/lib/score.ts';
 import { Transcript, type Evidence } from '../scripts/lib/evidence.ts';
-import { REPO } from './helpers.ts';
+import { breathe, REPO } from './helpers.ts';
 
 // Every CLI run here materializes a sandbox and, with kicad-cli present, runs
-// ERC and DRC for real, which takes seconds rather than milliseconds.
+// ERC and DRC for real, which takes seconds rather than milliseconds. The file
+// runs for over a minute, so it yields between tests (see breathe).
 vi.setConfig({ testTimeout: 120_000 });
+beforeEach(breathe);
 
 const tmps: string[] = [];
 afterEach(() => {

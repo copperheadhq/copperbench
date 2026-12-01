@@ -13,13 +13,17 @@
 //   npm run validate
 //   npm run validate -- --json
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Ajv2020 } from 'ajv/dist/2020.js';
 
 import { hashFixtureTree } from './lib/hash.ts';
+import { detectKicadCliVersion, OPTIONAL_TASK_FILES } from './lib/record.ts';
+import { findLeaks, patchedCopy } from './lib/startstate.ts';
+import { ruleNames } from './lib/verification.ts';
 
 /**
  * Parity issue types that disqualify a fixture (D23, fixtures/FIXTURES.md 5.2).
@@ -66,6 +70,12 @@ interface Ctx {
 interface FixtureRecord {
   id: string;
   sha256: string;
+  /** Absolute path to the fixture's tree/, which a start patch applies to. */
+  treeDir: string;
+  /** Board path relative to tree/, or null for a schematic-only fixture. */
+  board: string | null;
+  /** Root schematic path relative to tree/. */
+  schematic: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +219,13 @@ function validateFixtures(ctx: Ctx, notice: string): Map<string, FixtureRecord> 
       fail(ctx, rel, `no NOTICE entry found for upstream ${url}`);
     }
 
-    byId.set(manifest['id'], { id: manifest['id'], sha256: manifest['sha256'] });
+    byId.set(manifest['id'], {
+      id: manifest['id'],
+      sha256: manifest['sha256'],
+      treeDir: path.join(dir, 'tree'),
+      board: (manifest['artifacts']?.board as string | undefined) ?? null,
+      schematic: String(manifest['artifacts']?.schematic ?? ''),
+    });
   }
 
   return byId;
@@ -275,9 +291,14 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
     const dir = path.join(tasksRoot, name);
     const rel = `tasks/${name}`;
 
-    // A task is exactly these three files. Anything else is code creeping in.
+    // A task is these three files, plus the optional data files a task may
+    // declare. Anything else is code creeping in.
     for (const required of ['task.json', 'assertions.json', 'README.md']) {
       if (!existsSync(path.join(dir, required))) fail(ctx, rel, `missing required file ${required}`);
+    }
+    const allowed = new Set<string>(['task.json', 'assertions.json', 'README.md', ...OPTIONAL_TASK_FILES]);
+    for (const extra of readdirSync(dir).filter((f) => !allowed.has(f))) {
+      fail(ctx, rel, `unexpected file ${extra}; a task holds only data (STANDARD.md section 2)`);
     }
     const taskPath = path.join(dir, 'task.json');
     if (!existsSync(taskPath)) continue;
@@ -295,6 +316,7 @@ function validateTasks(ctx: Ctx, fixtures: Map<string, FixtureRecord>): void {
 
     validateTaskFixture(ctx, rel, task, fixtures);
     validateTaskAssertions(ctx, rel, dir);
+    validateStartState(ctx, rel, dir, task, fixtures);
 
     if (task['mode'] === 'create' && !task['request']?.briefPath) {
       fail(ctx, rel, 'create-mode task must declare request.briefPath');
@@ -336,6 +358,87 @@ function validateTaskFixture(
   }
 }
 
+/**
+ * A start patch must apply cleanly to its pinned fixture and must not leave
+ * the answer in the starting state (design L3). Where the reference kicad-cli
+ * is present, the patched board and schematic must also load in it.
+ */
+function validateStartState(
+  ctx: Ctx,
+  rel: string,
+  dir: string,
+  task: Record<string, any>,
+  fixtures: Map<string, FixtureRecord>,
+): void {
+  const patchName = task['setup']?.patch as string | undefined;
+  const hasPatchFile = existsSync(path.join(dir, 'start.patch'));
+  if (patchName === undefined) {
+    if (hasPatchFile) fail(ctx, rel, 'start.patch is present but setup.patch does not declare it');
+    return;
+  }
+  if (!hasPatchFile) {
+    fail(ctx, rel, `setup.patch names ${patchName}, which is missing`);
+    return;
+  }
+  // A patched file's verification counts are the starting state's, not the
+  // fixture's, so the task must record them for each kind the patch changes.
+  const changed = [...readFileSync(path.join(dir, patchName), 'utf8').matchAll(/^diff --git a\/(\S+) /gm)].map((m) => m[1]!);
+  const touches = (ext: string) => changed.some((f) => f.endsWith(ext));
+  if (touches('.kicad_pcb') && task['baseline']?.drc === undefined) {
+    fail(ctx, rel, 'start.patch changes the board, so baseline.drc must record the patched start\'s DRC counts');
+  }
+  if (touches('.kicad_sch') && task['baseline']?.erc === undefined) {
+    fail(ctx, rel, 'start.patch changes the schematic, so baseline.erc must record the patched start\'s ERC counts');
+  }
+
+  const id = String(task['fixture']?.path ?? '').replace(/^fixtures\//, '').replace(/\/$/, '');
+  const fixture = fixtures.get(id);
+  if (!fixture) return;
+
+  let patched: string;
+  try {
+    patched = patchedCopy(fixture.treeDir, path.join(dir, patchName));
+  } catch (err) {
+    fail(ctx, rel, `start patch does not apply to fixture ${id}`, [(err as Error).message]);
+    return;
+  }
+  try {
+    if (fixture.board !== null) {
+      const leaks = findLeaks(readFileSync(path.join(fixture.treeDir, fixture.board), 'utf8'), patched, fixture.board);
+      if (leaks.length > 0) {
+        fail(
+          ctx,
+          rel,
+          `starting state gives away ${leaks.length} removed coordinate(s)`,
+          leaks.slice(0, 10).map((l) => `${l.file}: ${l.what}`),
+        );
+      }
+    }
+    if (detectKicadCliVersion() !== null) {
+      // Probe only what the patch changes: every benchmark run validates the
+      // suite first, and each probe is a kicad-cli launch.
+      if (fixture.board !== null && touches('.kicad_pcb') && !loads(['pcb', 'export', 'ipcd356'], path.join(patched, fixture.board))) {
+        fail(ctx, rel, 'the patched board does not load in kicad-cli');
+      }
+      if (touches('.kicad_sch') && !loads(['sch', 'export', 'netlist'], path.join(patched, fixture.schematic))) {
+        fail(ctx, rel, 'the patched schematic does not load in kicad-cli');
+      }
+    }
+  } finally {
+    rmSync(patched, { recursive: true, force: true });
+  }
+}
+
+/** Whether kicad-cli can read a file, judged by a cheap export of it. */
+function loads(args: readonly string[], file: string): boolean {
+  try {
+    execFileSync('kicad-cli', [...args, '-o', `${file}.probe`, file], { stdio: 'ignore' });
+    return existsSync(`${file}.probe`);
+  } catch {
+    return false;
+  }
+}
+
 function validateTaskAssertions(ctx: Ctx, rel: string, dir: string): void {
   const file = path.join(dir, 'assertions.json');
   if (!existsSync(file)) return;
@@ -354,6 +457,21 @@ function validateTaskAssertions(ctx: Ctx, rel: string, dir: string): void {
   }
   // Strict pass is "all required assertions passed". With none, every run passes.
   if (required === 0) fail(ctx, rel, 'no assertion is marked required, so the task cannot fail');
+
+  // drc_rule_clean grades a rule by the name KiCad reports it under, so every
+  // name must exist in the task's grading rules, and every grading rule must
+  // carry the reserved prefix that keeps it apart from the project's own.
+  const rulesFile = path.join(dir, 'grading.kicad_dru');
+  const defined = existsSync(rulesFile)
+    ? ruleNames(readFileSync(rulesFile, 'utf8'))
+    : [];
+  for (const name of defined.filter((n) => !n.startsWith('grade:'))) {
+    fail(ctx, rel, `grading rule "${name}" does not start with grade:`);
+  }
+  for (const a of assertions.filter((x) => x['type'] === 'drc_rule_clean')) {
+    const rule = a['args']?.rule as string;
+    if (!defined.includes(rule)) fail(ctx, rel, `assertion "${a['id']}" grades rule "${rule}", which grading.kicad_dru does not define`);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -29,7 +29,11 @@ export const SCHEMA_VERSION = '1.0.0';
 // `divider_setpoint`, the suite gained the copperheadhq-tps5430-buck fixture
 // and its two tasks, and the pinned copperhead moved from 0.8.1 to 0.13.0.
 // Each is a suite-version event.
-export const SUITE_VERSION = '0.3.0';
+//
+// Bumped to 0.4.0 on 2026-11-30: the vocabulary gained seven layout types,
+// `erc_clean` and `drc_clean` were implemented, a task may start from a patch
+// with its own baseline, and verification may refill zones.
+export const SUITE_VERSION = '0.4.0';
 
 export interface RecordInput {
   taskId: string;
@@ -61,7 +65,10 @@ export interface ComparabilityStamp {
   platform: string;
 }
 
-/** SHA-256 of a task's manifest pair, so a task edit is mechanically visible. */
+/**
+ * SHA-256 of a task's manifest pair and any optional task data files, so a
+ * task edit is mechanically visible.
+ */
 export function taskManifestHash(taskDir: string): string {
   const h = createHash('sha256');
   for (const name of ['task.json', 'assertions.json']) {
@@ -69,8 +76,22 @@ export function taskManifestHash(taskDir: string): string {
     h.update(Buffer.from([0]));
     h.update(readFileSync(path.join(taskDir, name)));
   }
+  // A start patch defines the run's starting state and a grading rules file
+  // defines what drc_rule_clean grades, so both are as much the task as its
+  // manifest is. Each is hashed only when present, which leaves every task
+  // without one at the hash it always had.
+  for (const name of OPTIONAL_TASK_FILES) {
+    const file = path.join(taskDir, name);
+    if (!existsSync(file)) continue;
+    h.update(name, 'utf8');
+    h.update(Buffer.from([0]));
+    h.update(readFileSync(file));
+  }
   return h.digest('hex');
 }
+
+/** Task data beyond the three required files (STANDARD.md section 2). */
+export const OPTIONAL_TASK_FILES = ['start.patch', 'grading.kicad_dru'] as const;
 
 let kicadCliVersion: string | null | undefined;
 

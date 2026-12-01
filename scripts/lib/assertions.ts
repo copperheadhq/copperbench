@@ -13,10 +13,22 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { readBoard, type Board } from './board.ts';
 import type { Evidence } from './evidence.ts';
+import { exportPads, padsByPin, type Pad } from './ipcd356.ts';
+import { LOOP_COMBINATION_CAP, loopArea, movedFootprints, netCopperArea, padsOffBoard, pathWidth, spanTree } from './layout.ts';
 import { scanForSecrets } from './secrets.ts';
 import { formatValue, parseValue } from './values.ts';
-import { compareToBaseline, runDrc, runErc, type BaselineCounts, type Severity } from './verification.ts';
+import {
+  compareToBaseline,
+  ruleNames,
+  ruleOf,
+  runDrc,
+  runErc,
+  type BaselineCounts,
+  type Severity,
+  type VerificationReport,
+} from './verification.ts';
 
 export type Status = 'pass' | 'fail' | 'unevaluable';
 
@@ -61,6 +73,31 @@ const needsKicad = (label: string): Handler => async (_args, ev) => {
   return unevaluable(`${label} evaluation is not implemented yet`);
 };
 
+/**
+ * One DRC per (scoring, rules-or-not), shared by every assertion that reads it.
+ * Under refill a DRC takes seconds, and a layout task grades several rules.
+ * Grading rules are overlaid only for `drc_rule_clean`: they would add
+ * violations to a report the baseline-relative assertions compare against the
+ * project's own rules.
+ */
+const drcCache = new WeakMap<Evidence, Map<boolean, VerificationReport | undefined>>();
+
+function drcFor(ev: Evidence, withGradingRules: boolean): VerificationReport | undefined {
+  let cache = drcCache.get(ev);
+  if (cache === undefined) drcCache.set(ev, (cache = new Map()));
+  if (!cache.has(withGradingRules)) {
+    const board = path.join(ev.endState.dir, ev.boardPath as string);
+    cache.set(
+      withGradingRules,
+      runDrc(board, ev.endState.dir, {
+        refillZones: ev.verification?.refillZones,
+        gradingRules: withGradingRules ? ev.gradingRules : undefined,
+      }),
+    );
+  }
+  return cache.get(withGradingRules);
+}
+
 /** Baseline-relative verification: prefer these on real fixtures (D21). */
 const noNewViolations = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
   if (!ev.kicadAvailable) {
@@ -74,7 +111,7 @@ const noNewViolations = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
   const target =
     kind === 'ERC' ? ev.endState.schematicAbs : path.join(ev.endState.dir, ev.boardPath as string);
 
-  const report = kind === 'ERC' ? runErc(target, ev.endState.dir) : runDrc(target, ev.endState.dir);
+  const report = kind === 'ERC' ? runErc(target, ev.endState.dir) : drcFor(ev, false);
   if (report === undefined) {
     // A file the reference CLI cannot load is a failure of the run, not an
     // absence of evidence: an edit that makes a board unloadable is exactly
@@ -85,6 +122,32 @@ const noNewViolations = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
   const recorded = (ev.baseline[kind.toLowerCase()] ?? {}) as BaselineCounts;
   const cmp = compareToBaseline(report, recorded, severity, kind);
   return cmp.ok ? pass(cmp.detail) : fail(cmp.detail);
+};
+
+/**
+ * Strict verification: the report has nothing at the requested severity, and
+ * for DRC no unrouted connection and no parity issue at any severity. The
+ * severity filter is the baseline comparison against an all-zero baseline,
+ * under the task's own verification settings (zone refill included).
+ */
+const clean = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
+  if (!ev.kicadAvailable) return unevaluable(`${kind} requires kicad-cli, which was not available in this environment`);
+  if (kind === 'DRC' && ev.boardPath === null) return unevaluable('fixture declares no board, so DRC has nothing to check');
+  const report = kind === 'ERC' ? runErc(ev.endState.schematicAbs, ev.endState.dir) : drcFor(ev, false);
+  if (report === undefined) return fail(`${kind} could not run; the file may be unloadable`);
+  const severity = (args['severity'] as Severity) ?? 'error';
+  const zero: BaselineCounts = { errors: 0, warnings: 0, unconnectedItems: 0, schematicParity: 0 };
+  const cmp = compareToBaseline(report, zero, severity, kind);
+  if (!cmp.ok) return fail(cmp.detail);
+  if (kind === 'ERC') return pass(`ERC clean at ${severity}+`);
+  // A project may report unrouted items or parity at warning; clean means none.
+  const left = [
+    ...(report.unconnected.length > 0 ? [`${report.unconnected.length} unconnected item(s)`] : []),
+    ...(report.parity.length > 0 ? [`${report.parity.length} schematic parity issue(s)`] : []),
+  ];
+  return left.length === 0
+    ? pass(`DRC clean at ${severity}+, nothing unrouted and no parity issue`)
+    : fail(`DRC has ${left.join(' and ')} below ${severity} severity; clean allows none`);
 };
 
 // ---------------------------------------------------------------------------
@@ -368,14 +431,199 @@ const transcriptEvent: Handler = async (args, ev) => {
 };
 
 // ---------------------------------------------------------------------------
+// Layout (design L6 to L12)
+// ---------------------------------------------------------------------------
+
+const padCache = new WeakMap<Evidence, Pad[] | null>();
+const boardCache = new WeakMap<Evidence, Board | null>();
+
+/** The end-state board, parsed once per scoring; null when absent or unreadable. */
+function endBoard(ev: Evidence): Board | null {
+  if (!boardCache.has(ev)) {
+    let board: Board | null = null;
+    try {
+      board = readBoard(readFileSync(path.join(ev.endState.dir, ev.boardPath as string), 'utf8'));
+    } catch {
+      board = null;
+    }
+    boardCache.set(ev, board);
+  }
+  return boardCache.get(ev)!;
+}
+
+/** The end-state pads from the reference CLI's IPC-D-356 export, once per scoring. */
+function endPads(ev: Evidence): Pad[] | null {
+  if (!padCache.has(ev)) {
+    padCache.set(ev, exportPads(path.join(ev.endState.dir, ev.boardPath as string), ev.endState.dir) ?? null);
+  }
+  return padCache.get(ev)!;
+}
+
+/**
+ * Shared preconditions for the pad-based assertions. Without kicad-cli they
+ * are unevaluable, never a pass; a board that will not export is a failure.
+ */
+function layoutEvidence(ev: Evidence, label: string): { board: Board; pads: Pad[] } | Awaited<ReturnType<Handler>> {
+  if (ev.boardPath === null) return unevaluable('fixture declares no board, so there is no layout to measure');
+  if (!ev.kicadAvailable) return unevaluable(`${label} reads pad geometry from kicad-cli, which was not available in this environment`);
+  const board = endBoard(ev);
+  if (board === null) return fail(`the board could not be read`);
+  const pads = endPads(ev);
+  if (pads === null) return fail('kicad-cli could not export the board; it may be unloadable');
+  return { board, pads };
+}
+
+const isOutcome = (x: unknown): x is Awaited<ReturnType<Handler>> => typeof x === 'object' && x !== null && 'status' in x;
+
+const mm = (v: number) => v.toFixed(2);
+
+const footprintOnBoard: Handler = async (args, ev) => {
+  const got = layoutEvidence(ev, 'footprint_on_board');
+  if (isOutcome(got)) return got;
+  const refs: string[] = args['refdes'] ?? [];
+  const xs = got.board.outline.flat().map((p) => p[0]);
+  const ys = got.board.outline.flat().map((p) => p[1]);
+  const bounds = `outline x ${mm(Math.min(...xs))} to ${mm(Math.max(...xs))}, y ${mm(Math.min(...ys))} to ${mm(Math.max(...ys))}`;
+  const problems: string[] = [];
+  for (const ref of refs) {
+    if (!got.pads.some((p) => p.ref === ref)) {
+      problems.push(`${ref} has no pads on the board`);
+      continue;
+    }
+    const off = padsOffBoard(got.board, got.pads, ref);
+    if (off.length > 0) {
+      const f = got.board.footprints.get(ref);
+      problems.push(`${ref} at (${f ? `${mm(f.x)}, ${mm(f.y)}` : '?'}) has ${off.length} pad(s) outside the board`);
+    }
+  }
+  return problems.length === 0
+    ? pass(`all ${refs.length} footprint(s) have every pad inside the board`)
+    : fail(`${problems.join('; ')} (${bounds})`);
+};
+
+const footprintsUnmoved: Handler = async (args, ev) => {
+  if (ev.boardPath === null) return unevaluable('fixture declares no board, so there are no footprints to compare');
+  const before = ev.diff.baselineText(ev.boardPath);
+  if (before === undefined) return unevaluable(`${ev.boardPath} is not in the baseline commit`);
+  const after = endBoard(ev);
+  if (after === null) return fail('the end-state board could not be read');
+  const except: string[] = args['except'] ?? [];
+  const moved = movedFootprints(readBoard(before), after, except);
+  if (moved.length === 0) {
+    return pass(`every footprint${except.length > 0 ? ` outside [${except.join(', ')}]` : ''} is where it started`);
+  }
+  const say = (m: (typeof moved)[number]) =>
+    m.after === undefined
+      ? `${m.ref} was removed`
+      : `${m.ref} (${mm(m.before.x)}, ${mm(m.before.y)}, ${m.before.rot}°, ${m.before.side}) -> (${mm(m.after.x)}, ${mm(m.after.y)}, ${m.after.rot}°, ${m.after.side})`;
+  return fail(`${moved.length} footprint(s) moved: ${moved.slice(0, 5).map(say).join('; ')}${moved.length > 5 ? '; ...' : ''}`);
+};
+
+/** Resolve `REF.PIN` names to their pads, or say which are missing. */
+function resolvePins(pads: Pad[], names: string[]): Map<string, Pad[]> | string {
+  const byPin = padsByPin(pads);
+  const missing = names.filter((n) => !byPin.has(n));
+  return missing.length > 0 ? `no pad for ${missing.join(', ')} on the board` : byPin;
+}
+
+const padSpanMax: Handler = async (args, ev) => {
+  const got = layoutEvidence(ev, 'pad_span_max');
+  if (isOutcome(got)) return got;
+  const sets: string[][] = args['anyOf'] ?? [args['pads'] ?? []];
+  const measured: Array<{ total: number; how: string }> = [];
+  for (const names of sets) {
+    const pins = resolvePins(got.pads, names);
+    if (typeof pins === 'string') return fail(pins);
+    const { total, edges } = spanTree(pins, names);
+    measured.push({ total, how: edges.map((e) => `${e.from}–${e.to} ${mm(e.gap)}`).join(', ') });
+  }
+  measured.sort((a, b) => a.total - b.total);
+  const best = measured[0]!;
+  const detail = `span ${mm(best.total)} mm (${best.how})${measured.length > 1 ? `, the smallest of ${measured.length}` : ''}`;
+  return best.total <= args['max'] ? pass(`${detail}, within ${args['max']} mm`) : fail(`${detail}, over ${args['max']} mm`);
+};
+
+const padLoopAreaMax: Handler = async (args, ev) => {
+  const got = layoutEvidence(ev, 'pad_loop_area_max');
+  if (isOutcome(got)) return got;
+  const loops: string[][] = args['anyOf'] ?? [args['pads'] ?? []];
+  const measured: Array<{ loop: string[]; area: number }> = [];
+  for (const loop of loops) {
+    const pins = resolvePins(got.pads, loop);
+    if (typeof pins === 'string') return fail(pins);
+    const area = loopArea(pins, loop);
+    if (area === undefined) {
+      return unevaluable(`loop ${loop.join('→')} has more than ${LOOP_COMBINATION_CAP} pad combinations to measure, so its smallest loop is unknown`);
+    }
+    measured.push({ loop, area });
+  }
+  measured.sort((a, b) => a.area - b.area);
+  const best = measured[0]!;
+  const others = measured.slice(1).map((m) => `${m.loop.join('→')} ${mm(m.area)}`);
+  const detail = `loop ${best.loop.join('→')} encloses ${mm(best.area)} mm²${others.length > 0 ? ` (others: ${others.join('; ')})` : ''}`;
+  return best.area <= args['max'] ? pass(`${detail}, within ${args['max']} mm²`) : fail(`${detail}, over ${args['max']} mm²`);
+};
+
+/** The board copper is measured on: refilled when the task refills, as saved otherwise. */
+function copperBoard(ev: Evidence, saved: Board): Board | undefined {
+  if (!ev.verification?.refillZones) return saved;
+  const refilled = drcFor(ev, false)?.refilledBoard;
+  return refilled === undefined ? undefined : readBoard(refilled);
+}
+
+const netCopperAreaMax: Handler = async (args, ev) => {
+  const got = layoutEvidence(ev, 'net_copper_area_max');
+  if (isOutcome(got)) return got;
+  const net: string = args['net'];
+  // Under refill, measure the board as refilled: a zone the run drew but could
+  // not fill is copper the fab will pour, and must count.
+  const board = copperBoard(ev, got.board);
+  if (board === undefined) return fail('DRC could not refill the board; it may be unloadable');
+  const { total, byLayer } = netCopperArea(board, got.pads, net);
+  const layers = Object.entries(byLayer).map(([l, a]) => `${l} ${mm(a)}`).join(', ');
+  const detail = `${net} routed copper ${mm(total)} mm²${layers ? ` (${layers})` : ''}, pads excluded`;
+  return total <= args['max'] ? pass(`${detail}, within ${args['max']} mm²`) : fail(`${detail}, over ${args['max']} mm²`);
+};
+
+const netPathWidthMin: Handler = async (args, ev) => {
+  const got = layoutEvidence(ev, 'net_path_width_min');
+  if (isOutcome(got)) return got;
+  const { net, from, to } = args as { net: string; from: string; to: string };
+  const board = copperBoard(ev, got.board);
+  if (board === undefined) return fail('DRC could not refill the board; it may be unloadable');
+  const missing = [from, to].filter((n) => !got.pads.some((p) => `${p.ref}.${p.pin}` === n));
+  if (missing.length > 0) return fail(`no pad for ${missing.join(', ')} on the board`);
+  const w = pathWidth(board, got.pads, net, from, to);
+  if (!w.connected) return fail(`${from} and ${to} are not joined by ${net} copper`);
+  const said = Number.isFinite(w.width) ? `${w.width} mm` : 'pads, vias and fills alone';
+  return w.width >= args['min']
+    ? pass(`widest ${net} path ${from} to ${to} narrows to ${said}, at least ${args['min']} mm`)
+    : fail(`widest ${net} path ${from} to ${to} narrows to ${said}, under ${args['min']} mm`);
+};
+
+const drcRuleClean: Handler = async (args, ev) => {
+  const rule: string = args['rule'];
+  if (ev.boardPath === null) return unevaluable('fixture declares no board, so DRC has nothing to check');
+  if (!ev.kicadAvailable) return unevaluable('DRC requires kicad-cli, which was not available in this environment');
+  if (ev.gradingRules === undefined) return fail('the task has no grading.kicad_dru to take the rule from');
+  if (!ruleNames(readFileSync(ev.gradingRules, 'utf8')).includes(rule)) return fail(`grading rules define no rule "${rule}"`);
+  const report = drcFor(ev, true);
+  if (report === undefined) return fail('DRC could not run against the board; it may be unloadable');
+  const hits = report.violations.filter((v) => ruleOf(v) === rule);
+  return hits.length === 0
+    ? pass(`rule ${rule} raised no violation`)
+    : fail(`rule ${rule} raised ${hits.length} violation(s): ${hits.slice(0, 3).map((v) => v.description).join('; ')}`);
+};
+
+// ---------------------------------------------------------------------------
 // The registry
 // ---------------------------------------------------------------------------
 
 export const HANDLERS: Readonly<Record<string, Handler>> = {
   erc_no_new_violations: noNewViolations('ERC'),
   drc_no_new_violations: noNewViolations('DRC'),
-  erc_clean: needsKicad('ERC'),
-  drc_clean: needsKicad('DRC'),
+  erc_clean: clean('ERC'),
+  drc_clean: clean('DRC'),
   check_clean: needsKicad('copperhead check'),
   drift_clean: needsKicad('doc-drift check'),
 
@@ -396,6 +644,14 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
   commit_count: commitCount,
   rollback_byte_identical: rollbackByteIdentical,
   no_secret: noSecret,
+
+  footprint_on_board: footprintOnBoard,
+  footprints_unmoved: footprintsUnmoved,
+  pad_span_max: padSpanMax,
+  pad_loop_area_max: padLoopAreaMax,
+  net_copper_area_max: netCopperAreaMax,
+  net_path_width_min: netPathWidthMin,
+  drc_rule_clean: drcRuleClean,
 
   exit_path_in: exitPathIn,
   refusal_cites_budget: refusalCitesBudget,

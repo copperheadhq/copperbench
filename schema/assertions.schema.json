@@ -51,9 +51,23 @@
           "required": ["type"]
         },
         {
+          "title": "end-state: strict verification, under the task's verification settings",
+          "properties": {
+            "type": { "enum": ["erc_clean", "drc_clean"] },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "severity": { "enum": ["error", "warning"], "default": "error" }
+              }
+            }
+          },
+          "required": ["type"]
+        },
+        {
           "title": "end-state: verification, strict (synthetic or fully vendored fixtures)",
           "properties": {
-            "type": { "enum": ["erc_clean", "drc_clean", "check_clean", "drift_clean"] },
+            "type": { "enum": ["check_clean", "drift_clean"] },
             "args": { "type": "object", "additionalProperties": false }
           },
           "required": ["type"]
@@ -284,6 +298,120 @@
             "args": { "type": "object", "additionalProperties": false }
           },
           "required": ["type"]
+        },
+        {
+          "title": "end-state: footprints wholly on the board",
+          "properties": {
+            "type": { "const": "footprint_on_board" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["refdes"],
+              "properties": {
+                "refdes": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Footprints whose every pad must lie inside the Edge.Cuts outline." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: footprints where the baseline put them",
+          "properties": {
+            "type": { "const": "footprints_unmoved" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "except": { "type": "array", "items": { "type": "string" }, "description": "Footprints the run may move. Every other footprint must keep its baseline origin, rotation and side." }
+              }
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "title": "end-state: the shortest copper-gap tree joining a set of pads",
+          "properties": {
+            "type": { "const": "pad_span_max" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max"],
+              "oneOf": [{ "required": ["pads"] }, { "required": ["anyOf"] }],
+              "properties": {
+                "pads": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "Pins as REF.PIN. A pin with several pads is measured at its nearest one." },
+                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative pin sets; the assertion passes when the smallest span is within the bound." },
+                "max": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive bound on the tree's total gap, in millimetres." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: the area a loop of pad centres encloses",
+          "properties": {
+            "type": { "const": "pad_loop_area_max" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max"],
+              "oneOf": [{ "required": ["pads"] }, { "required": ["anyOf"] }],
+              "properties": {
+                "pads": { "type": "array", "minItems": 3, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" }, "description": "The loop's pins in order, as REF.PIN." },
+                "anyOf": { "type": "array", "minItems": 2, "items": { "type": "array", "minItems": 3, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" } }, "description": "Alternative loops; the assertion passes when the smallest is within the bound." },
+                "max": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive bound on the enclosed area, in square millimetres, every lobe counted." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: a net's routed copper area, pads excluded",
+          "properties": {
+            "type": { "const": "net_copper_area_max" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["net", "max"],
+              "properties": {
+                "net": { "type": "string" },
+                "max": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive bound, in square millimetres, over every copper layer." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: the narrowest track on a net's widest path between two pins",
+          "properties": {
+            "type": { "const": "net_path_width_min" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["net", "from", "to", "min"],
+              "properties": {
+                "net": { "type": "string" },
+                "from": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" },
+                "to": { "type": "string", "pattern": "^[^.]+\\.[^.]+$" },
+                "min": { "type": "number", "exclusiveMinimum": 0, "description": "Inclusive lower bound on the bottleneck width, in millimetres. Pads, vias and fills are never the bottleneck." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
+          "title": "end-state: one of the task's grading rules raises no DRC violation",
+          "properties": {
+            "type": { "const": "drc_rule_clean" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["rule"],
+              "properties": {
+                "rule": { "type": "string", "pattern": "^grade:[a-z0-9]+(-[a-z0-9]+)*$", "description": "A rule defined in the task's grading.kicad_dru." }
+              }
+            }
+          },
+          "required": ["type", "args"]
         },
         {
           "title": "transcript: exit path",

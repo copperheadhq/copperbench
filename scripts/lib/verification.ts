@@ -9,7 +9,7 @@
 // every task for reasons that have nothing to do with the model.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -20,6 +20,20 @@ export type Severity = 'error' | 'warning';
 export interface Violation {
   type: string;
   severity: string;
+  /** KiCad's description, which names the custom rule a violation came from. */
+  description?: string | undefined;
+}
+
+/** How a DRC is run for one task (task.json `verification`, plus its grading rules). */
+export interface DrcOptions {
+  /** Refill zones on the copy before checking. */
+  refillZones?: boolean | undefined;
+  /**
+   * Absolute path to a task's grading rules, appended after the project's own
+   * rules on the copy. KiCad lets the later of two matching rules win, so the
+   * project's file cannot relax them. Never copied into the sandbox.
+   */
+  gradingRules?: string | undefined;
 }
 
 /**
@@ -31,6 +45,12 @@ export interface VerificationReport {
   violations: Violation[];
   unconnected: Violation[];
   parity: Violation[];
+  /**
+   * The board as DRC left it after refilling zones, when the run refilled.
+   * Copper a run drew as a zone it could not fill is copper all the same, so
+   * an area measured for grading is measured on this.
+   */
+  refilledBoard?: string | undefined;
 }
 
 /** The fixture's recorded baseline, as fixture.json records it. */
@@ -56,15 +76,22 @@ export function kicadCliAvailable(): boolean {
  * The sandbox ignores that file from its baseline on, but the scorer still
  * must not be visible in its own evidence, so it works on a copy.
  */
-function runReport(args: string[], input: string, projectDir: string): VerificationReport | undefined {
+function runReport(
+  args: string[],
+  input: string,
+  projectDir: string,
+  prepare?: (copiedInput: string) => void,
+): VerificationReport | undefined {
   const dir = mkdtempSync(path.join(tmpdir(), 'copperbench-vrf-'));
   const work = path.join(dir, 'project');
   const out = path.join(dir, 'report.json');
   try {
     cpSync(projectDir, work, { recursive: true });
     const copied = path.join(work, path.relative(projectDir, input));
+    prepare?.(copied);
     execFileSync('kicad-cli', [...args, '--format', 'json', '-o', out, copied], { stdio: 'ignore' });
     if (!existsSync(out)) return undefined;
+    const refilledBoard = args.includes('--save-board') ? readFileSync(copied, 'utf8') : undefined;
     const r = JSON.parse(readFileSync(out, 'utf8')) as Record<string, any>;
     // ERC nests violations per sheet; DRC lists them flat.
     const violations: Violation[] = Array.isArray(r['sheets'])
@@ -74,6 +101,7 @@ function runReport(args: string[], input: string, projectDir: string): Verificat
       violations,
       unconnected: (r['unconnected_items'] as Violation[] | undefined) ?? [],
       parity: (r['schematic_parity'] as Violation[] | undefined) ?? [],
+      refilledBoard,
     };
   } catch {
     // A board that will not load is a real result, not a crash: the caller
@@ -88,8 +116,37 @@ export function runErc(schematicPath: string, projectDir: string): VerificationR
   return runReport(['sch', 'erc'], schematicPath, projectDir);
 }
 
-export function runDrc(boardPath: string, projectDir: string): VerificationReport | undefined {
-  return runReport(['pcb', 'drc', '--schematic-parity'], boardPath, projectDir);
+export function runDrc(boardPath: string, projectDir: string, opts: DrcOptions = {}): VerificationReport | undefined {
+  const args = ['pcb', 'drc', '--schematic-parity'];
+  if (opts.refillZones) args.push('--refill-zones', '--save-board');
+  const rules = opts.gradingRules;
+  return runReport(args, boardPath, projectDir, rules === undefined ? undefined : (copied) => overlayRules(copied, rules));
+}
+
+/**
+ * Append a task's grading rules to the copy's project rules file, creating it
+ * when the project has none. The grading rules come last so that, where a
+ * project rule and a grading rule match the same item, KiCad applies ours.
+ */
+function overlayRules(copiedBoard: string, rulesFile: string): void {
+  const dru = copiedBoard.replace(/\.kicad_pcb$/, '.kicad_dru');
+  const own = existsSync(dru) ? readFileSync(dru, 'utf8') : '(version 1)\n';
+  const graded = readFileSync(rulesFile, 'utf8').replace(/^\s*\(version \d+\)\s*/, '');
+  writeFileSync(dru, `${own.replace(/\s*$/, '\n')}\n${graded}`);
+}
+
+/**
+ * The rule names a KiCad DRC rules file defines, in order. Validation and the
+ * `drc_rule_clean` handler both read names through this, so a file one accepts
+ * the other can grade.
+ */
+export function ruleNames(dru: string): string[] {
+  return [...dru.matchAll(/\(rule\s+"([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/** The custom rule KiCad names in a violation's description, if any. */
+export function ruleOf(v: Violation): string | undefined {
+  return /\(rule '([^']+)'/.exec(v.description ?? '')?.[1];
 }
 
 function atSeverity(items: Violation[], severities: Severity[]): Violation[] {

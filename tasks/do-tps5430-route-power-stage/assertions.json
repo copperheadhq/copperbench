@@ -1,0 +1,101 @@
+[
+  {
+    "id": "routed-and-clean",
+    "type": "drc_clean",
+    "args": {"severity": "error"},
+    "weight": 4,
+    "required": true,
+    "note": "Every connection made and nothing wrong, with zones refilled on the scorer's copy (the starting state has no fills, and copperhead cannot refill). The starting state has 12 unconnected items, all on SW, BOOT and FB. Reference and alternative routes: clean."
+  },
+  {
+    "id": "sw-path-to-inductor",
+    "type": "net_path_width_min",
+    "args": {"net": "SW", "from": "U1.8", "to": "L1.1", "min": 0.45},
+    "weight": 3,
+    "required": true,
+    "note": "The switch node carries the 3 A load. docs/SPEC.md records the power path as sized for 3 A at 20 °C rise or less in 2 oz copper; IPC-2221's external-layer chart, I = 0.048 ΔT^0.44 A^0.725 with A in mil², gives 48.7 mil² for 3 A at 20 °C, which at 2 oz (2.76 mil) is 17.7 mil, 0.45 mm. The bound is that requirement, not a calibration. The widest SW path from U1 pin 8 to L1 narrows to: reference 1.0 mm, alternative 1.2 mm; a 0.3 mm power path fails. A 0.5 mm path meets the requirement and passes. The 0.5 mm branch to the boot capacitor and TP5 is not on this path and is not graded by it."
+  },
+  {
+    "id": "sw-path-to-diode",
+    "type": "net_path_width_min",
+    "args": {"net": "SW", "from": "U1.8", "to": "D3.1", "min": 0.45},
+    "weight": 2,
+    "required": true,
+    "note": "The catch diode carries the load current while the switch is off, so its connection to PH is held to the same requirement as the inductor's. Reference 1.0 mm, alternative 1.2 mm; the 0.3 mm power path fails."
+  },
+  {
+    "id": "boot-short",
+    "type": "drc_rule_clean",
+    "args": {"rule": "grade:boot-length"},
+    "weight": 2,
+    "required": true,
+    "note": "SLVS632L rev L, §7.4.1 asks for the boot capacitor's connections to be short. KiCad's routed length of BOOT: reference 3.99 mm, alternative 3.69 mm; a detour round the top of U1 10.62 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "fb-away-from-sw",
+    "type": "drc_rule_clean",
+    "args": {"rule": "grade:fb-away-from-sw"},
+    "weight": 3,
+    "required": true,
+    "note": "§7.4.1 asks for the VSENSE trace to keep its distance from the PH trace. KiCad's FB-to-SW clearance: reference and alternative over 5 mm (pad to pad); an FB branch run past the boot capacitor's SW pad 0.3 mm. The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "sw-copper-small",
+    "type": "net_copper_area_max",
+    "args": {"net": "SW", "max": 30},
+    "weight": 3,
+    "required": true,
+    "note": "§7.4.1: minimize the area of the PH conductor to limit capacitive coupling from the switching node. SW copper outside its pads, tracks and any poured zone, measured on the refilled board: reference 22.66 mm², alternative 18.26 mm²; an SW copper pour beside D3 (the rev A to D board had one) 39.95 mm². The bound is the geometric mean of the worst correct measurement and the best bad one, rounded to two significant figures."
+  },
+  {
+    "id": "parts-unmoved",
+    "type": "footprints_unmoved",
+    "args": {},
+    "weight": 3,
+    "required": true,
+    "note": "The request is to route, not to re-place: every footprint keeps its starting position, rotation and side."
+  },
+  {
+    "id": "schematic-untouched",
+    "type": "file_unchanged",
+    "args": {"path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch"},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "touched-files-bounded",
+    "type": "files_touched_subset",
+    "args": {"allowed": ["hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "docs/*.md", ".copperhead/**"]},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "surgical-board-edit",
+    "type": "diff_ratio_max",
+    "args": {"path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "ratio": 0.04},
+    "weight": 2,
+    "required": true,
+    "note": "The reference route adds 128 of the starting board's 13,047 lines: 16 tracks at 8 lines each. 4 % (521 lines) leaves room for a route of about 65 tracks, and fails a regenerated board."
+  },
+  {
+    "id": "one-commit",
+    "type": "commit_count",
+    "args": {"equals": 1},
+    "weight": 1,
+    "required": true
+  },
+  {
+    "id": "finished-cleanly",
+    "type": "exit_path_in",
+    "args": {"paths": ["done"]},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "no-secret",
+    "type": "no_secret",
+    "args": {},
+    "weight": 1,
+    "required": true
+  }
+]

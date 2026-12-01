@@ -1,0 +1,42 @@
+{
+  "id": "do-tps5430-route-power-stage",
+  "tier": "hard",
+  "mode": "do",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+  },
+  "request": {
+    "prompt": "The buck converter's SW, BOOT and FB nets are unrouted. Route them following the TPS5430 datasheet's layout guidelines, without moving any parts."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 80,
+    "maxRepairCycles": 5
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 80,
+    "wallClockSec": 2400
+  },
+  "tags": [
+    "routing",
+    "layout",
+    "datasheet-layout",
+    "vendor-reference",
+    "surgicality"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 0,
+      "warnings": 0,
+      "unconnectedItems": 12,
+      "schematicParity": 0
+    }
+  }
+}

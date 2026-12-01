@@ -33,3 +33,15 @@ declare module 'copperhead/dist/kicad/sexp.js' {
   /** Non-power symbols across all sheets, sorted by reference designator. */
   export function listSymbols(rootSchematicPath: string): Promise<KicadSymbol[]>;
 }
+
+// The harness, never the scorer, also uses copperhead's own footprint mover:
+// to build layout tasks' start patches and to apply reference placements. It
+// is the writer copperhead's `move_footprint` tool calls, so a reference
+// placement takes the same shape a run's placement does, pads turned with it.
+declare module 'copperhead/dist/kicad/populate.js' {
+  /**
+   * Move and optionally rotate one placed footprint, by refdes, returning the
+   * new board text. Pad angles are absolute in KiCad, and this turns them.
+   */
+  export function moveFootprint(boardText: string, ref: string, x: number, y: number, rotation?: number): string;
+}
