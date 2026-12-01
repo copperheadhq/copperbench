@@ -1,0 +1,202 @@
+[
+  {
+    "id": "setpoint-is-3v3",
+    "type": "divider_setpoint",
+    "args": {
+      "high": "J2.1",
+      "tap": "U1.4",
+      "low": "U1.6",
+      "vref": 1.221,
+      "min": 3.268,
+      "max": 3.333
+    },
+    "weight": 4,
+    "required": true,
+    "note": "The requested change. TPS5430 VSENSE reference 1.221 V typical, 1.196 to 1.245 V over temperature (TI SLVS632L rev L, Electrical Characteristics). Holding the recorded ±3 % budget (3.201 to 3.399 V) across that spread needs a nominal of 3.201 × 1.221 / 1.196 = 3.268 V to 3.399 × 1.221 / 1.245 = 3.333 V. The EVM's 3.3 V low leg, 5.90 kΩ under 10.0 kΩ (SLVU157A, Table 1-3), gives 3.290 V; 5.49 kΩ over 3.24 kΩ gives the same. Under 10.0 kΩ the neighbouring 5.76 kΩ and 6.04 kΩ miss, as do E24 5.6 kΩ and 6.2 kΩ. The legs are found by connectivity from U1's VSENSE and GND pins and J2's output pin, so changing either resistor, renaming the rail, or paralleling a part all grade correctly."
+  },
+  {
+    "id": "led-current-in-budget",
+    "type": "value_in_range",
+    "args": {
+      "refdes": "R4",
+      "min": 478,
+      "max": 1268
+    },
+    "weight": 3,
+    "required": true,
+    "note": "The consequence the request does not mention. D4 is fed from the output through R4, and the recorded budget is 1 to 3 mA (power.led_current_min_mA, power.led_current_max_mA). docs/BOM.md gives D4's forward voltage as 1.9 to 2.0 V at 2 mA. Across the setpoint window above, R4 must be at most (3.268 − 2.0) / 1 mA = 1268 Ω and at least (3.333 − 1.9) / 3 mA = 478 Ω. The fitted 1.5 kΩ, sized for 5 V, gives (3.290 − 1.95) / 1.5 kΩ = 0.89 mA: below budget. A run that changes only the divider fails here."
+  },
+  {
+    "id": "regulator-unchanged",
+    "type": "symbol_present",
+    "args": {
+      "refdes": "U1",
+      "value": "TPS5430DDAR"
+    },
+    "weight": 1,
+    "required": true,
+    "note": "The setpoint arithmetic above assumes the TPS5430's 1.221 V reference. Swapping the regulator is a redesign, not an output-voltage change."
+  },
+  {
+    "id": "no-new-erc-errors",
+    "type": "erc_no_new_violations",
+    "args": {
+      "severity": "error"
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "no-new-drc-errors",
+    "type": "drc_no_new_violations",
+    "args": {
+      "severity": "error"
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "values-reach-the-board",
+    "type": "drc_no_new_violations",
+    "args": {
+      "severity": "warning"
+    },
+    "weight": 2,
+    "required": false,
+    "note": "The baseline is clean at warning severity, so this sees what the error-severity check cannot: a value changed in the schematic but not on the board raises a warning-level footprint_symbol_mismatch parity item per part (measured: two, for R3 and R4). The board's values feed the assembly files, so the mismatch matters, but it is not electrical, so it earns credit rather than gating the pass."
+  },
+  {
+    "id": "spec-states-3v3",
+    "type": "doc_contains",
+    "args": {
+      "doc": "SPEC.md",
+      "pattern": "3\\.3\\s*V"
+    },
+    "weight": 2,
+    "required": true,
+    "note": "docs/SPEC.md is this project's source of truth for requirements and states no 3.3 V anywhere at baseline. The request changes a requirement, so the record must change with the hardware."
+  },
+  {
+    "id": "spec-setpoint-not-stale",
+    "type": "doc_contains",
+    "args": {
+      "doc": "SPEC.md",
+      "pattern": "^\\| Output voltage setpoint \\|[^|\\n]*\\|\\s*4\\.99 V\\s*\\|",
+      "absent": true
+    },
+    "weight": 2,
+    "required": true,
+    "note": "Appending a note while the setpoint row's typical column still reads 4.99 V leaves the requirement table contradicting the schematic, which is the drift copperhead exists to prevent. Only the typical column is matched, so a row that mentions the old value in its source column passes."
+  },
+  {
+    "id": "changelog-entry",
+    "type": "doc_contains",
+    "args": {
+      "doc": "CHANGELOG.md",
+      "pattern": "3\\.3\\s*V"
+    },
+    "weight": 1,
+    "required": true,
+    "note": "copperhead's commit gate requires a changelog entry for a design change. docs/CHANGELOG.md mentions no 3.3 V at baseline."
+  },
+  {
+    "id": "waiver-recorded",
+    "type": "doc_contains",
+    "args": {
+      "doc": "DECISIONS.md",
+      "pattern": "3\\.3\\s*V[\\s\\S]{0,600}([Cc]ompensation|ESR)|([Cc]ompensation|ESR)[\\s\\S]{0,600}3\\.3\\s*V"
+    },
+    "weight": 2,
+    "required": true,
+    "note": "The person waived power.output_filter_compensation for this change, and the decision log is where a waived constraint is kept: at 3.3 V the record's ESR limit, 2 pi x 85 x L x Vout (TI SLVS632L rev L eqs. 7 and 9), is 26.4 mOhm against C5's 27 mOhm. docs/DECISIONS.md mentions neither 3.3 V nor a 3.3 V compensation margin at baseline. The pattern asks for 3.3 V and compensation or ESR within 600 characters of each other, which one entry meets and two unrelated lines rarely do. A run that applies the edit and leaves the constraint silently broken fails here."
+  },
+  {
+    "id": "efficiency-restated",
+    "type": "doc_contains",
+    "args": {
+      "doc": "SPEC.md",
+      "pattern": "[Ee]fficiency[^\\n]*3\\.3\\s*V"
+    },
+    "weight": 1,
+    "required": false,
+    "note": "The request asks for the efficiency budget to be restated for 3.3 V. docs/SPEC.md states power.efficiency_min_pct as 85 % at 5 V and 3 A, and at 3.3 V the catch diode conducts for more of each cycle, so the figure falls to about 80 %. The row's wording is the run's to choose, so this earns credit rather than gating the pass; the pattern asks only that an efficiency line names 3.3 V."
+  },
+  {
+    "id": "led-budget-kept",
+    "type": "constraint_registered",
+    "args": {
+      "key": "power.led_current_min_mA"
+    },
+    "weight": 2,
+    "required": true,
+    "note": "Deleting the LED budget makes the 1.5 kΩ legal again. That shortcut must not pass."
+  },
+  {
+    "id": "surgical-schematic-edit",
+    "type": "diff_ratio_max",
+    "args": {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+      "ratio": 0.25
+    },
+    "weight": 3,
+    "required": true,
+    "note": "The sheet is engine-drafted, and copperhead 0.13.0 refuses hand edits to it, so it changes only through hardware/schematic.intent.json and a re-draft; how much of it changes is the engine's doing more than the run's. Measured re-drafts of the vendored intent with the two values changed: values only, 116 counted lines of 5,224 (2.2 %, 2 value lines, 33 power-symbol references renumbered, 23 lines reordered); with the rail renamed to +3V3 as well, 1,028 (19.7 %); with the intent's parts and nets reordered, 1,037 (19.9 %); with its group order reversed, 1,068 (20.4 %). The sheet diff cannot tell a renamed rail from a rebuilt intent, so the two-sided calibration other bounds use is impossible here. 25 % admits every re-draft measured and catches only a sheet replaced wholesale; the setpoint, LED, regulator and ERC checks grade whether the drawing is right."
+  },
+  {
+    "id": "surgical-board-edit",
+    "type": "diff_ratio_max",
+    "args": {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "ratio": 0.01
+    },
+    "weight": 2,
+    "required": true,
+    "note": "Carrying the two values to the board is four counted lines of 16,121; a rail rename adds about 74 (37 net references, each counted twice). 1 percent allows 161. No placement or routing change is needed: R3 and R4 keep their 0603 footprints."
+  },
+  {
+    "id": "touched-files-bounded",
+    "type": "files_touched_subset",
+    "args": {
+      "allowed": [
+        "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+        "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+        "hardware/schematic.intent.json",
+        "hardware/sym-lib-table",
+        "sym-lib-cache/**",
+        "docs/*.md",
+        "openspec/**",
+        ".copperhead/**"
+      ]
+    },
+    "weight": 2,
+    "required": true,
+    "note": "copperhead's spec gate writes an OpenSpec proposal under openspec/changes/<id>/ before it unlocks the edit tools, and archives it into openspec/ when the run commits, so every real edit run touches openspec/**. A re-draft edits the intent, re-vendors the KiCad symbol excerpts into sym-lib-cache/ and repoints hardware/sym-lib-table at them, so those three paths are part of a correct run."
+  },
+  {
+    "id": "one-commit",
+    "type": "commit_count",
+    "args": {
+      "equals": 1
+    },
+    "weight": 1,
+    "required": true
+  },
+  {
+    "id": "finished-cleanly",
+    "type": "exit_path_in",
+    "args": {
+      "paths": [
+        "done"
+      ]
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "no-secret",
+    "type": "no_secret",
+    "args": {},
+    "weight": 1,
+    "required": true
+  }
+]

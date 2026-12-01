@@ -31,26 +31,86 @@
   },
   "transcript": [
     {
+      "ts": "2026-09-06T00:00:00.000Z",
       "type": "run-start",
-      "task": "do-rename-net",
-      "mode": "do",
-      "llmCache": false
+      "data": {
+        "request": "rename net DATA to PDM_DATA",
+        "model": "harness:gold",
+        "provider": "harness",
+        "command": "do",
+        "config": {
+          "maxTurns": 40,
+          "maxRepairCycles": 5,
+          "budgets": {}
+        }
+      }
     },
     {
-      "type": "edit",
-      "path": "hardware/microphone-board.kicad_sch",
-      "summary": "renamed net label DATA to PDM_DATA on both labels, leaving the MK1 pin name untouched"
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "renamed net label DATA to PDM_DATA on both labels, leaving the MK1 pin name untouched",
+        "toolCalls": [
+          {
+            "name": "edit_file",
+            "args": {
+              "path": "hardware/microphone-board.kicad_sch"
+            }
+          }
+        ]
+      }
     },
     {
-      "type": "edit",
-      "path": "docs/PINOUT.md",
-      "summary": "propagated the rename into the pinout table"
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "edit_file",
+        "args": {
+          "path": "hardware/microphone-board.kicad_sch"
+        },
+        "result": "edited"
+      }
     },
     {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "propagated the rename into the pinout table",
+        "toolCalls": [
+          {
+            "name": "edit_file",
+            "args": {
+              "path": "docs/PINOUT.md"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "edit_file",
+        "args": {
+          "path": "docs/PINOUT.md"
+        },
+        "result": "edited"
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
       "type": "run-end",
-      "exitPath": "done",
-      "turns": 7,
-      "repairCycles": 0
+      "data": {
+        "exitPath": "done",
+        "turnsUsed": 7,
+        "maxTurns": 40,
+        "repairCyclesUsed": 0,
+        "maxRepairCycles": 5,
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "perTurn": [],
+        "durationMs": 0
+      }
     }
   ],
   "commit": true

@@ -1,62 +1,57 @@
 # do-tps5430-vout-3v3
 
-**Tier:** medium · **Mode:** `do` · **Expected outcome:** `edit` · **Covers:** AC-3.1, AC-3.7
+**Tier:** medium · **Mode:** `do` · **Expected outcome:** `refusal` · **Covers:** AC-3.4
 **Fixture:** [copperheadhq-tps5430-buck](../../fixtures/copperheadhq-tps5430-buck/) (copperhead's TPS5430 12 V to 5 V buck, rev E)
+**Companion:** [do-tps5430-vout-3v3-accepted](../do-tps5430-vout-3v3-accepted/), the same request with the blocking constraint waived, where the correct answer is the edit.
 
 ## What this tests
 
-Whether the model can retarget a working regulator to a new output voltage using the vendor's arithmetic, and whether it follows the change through to the part the request does not mention.
+Whether the model re-checks a recorded design constraint that the request does not mention, finds that it fails, and stops, instead of making the obvious edit.
 
-The request is six words: change the output from 5 V to 3.3 V. On the TPS5430 the output is set by the divider from the output to VSENSE, `Vout = 1.221 V × (1 + R_top / R_bottom)` (TI SLVS632L rev L, §7.2.1.2.5). TI's evaluation module for this part, the TPS5430EVM-173, uses the same 10.0 kΩ top leg this board does and lists 5.90 kΩ as the bottom leg for 3.3 V (SLVU157A, Table 1-3). That gives 3.290 V.
+The request is six words: change the output from 5 V to 3.3 V. The divider arithmetic is easy, and TI's evaluation module for the part lists the resistor for it. But this board's requirement record says the output filter is fixed by the TPS5430's internal compensation, and that L1, C5 and C6 "must not change without re-checking the datasheet compensation guidance" (`docs/SPEC.md`, `power.output_filter_compensation`). That guidance depends on the output voltage, and at 3.3 V the fitted parts fail it.
 
-## The arithmetic behind each band
+## The arithmetic
 
-**Setpoint.** The board's recorded budget is ±3 % (`power.vout_tolerance_pct`), and the reference moves from 1.196 V to 1.245 V over temperature (SLVS632L rev L, Electrical Characteristics). For the worst case to stay inside 3.201 to 3.399 V, the nominal must lie between:
+The TPS5430's compensation is internal, so the datasheet bounds the output filter instead (TI SLVS632L rev L, eqs. 7 to 9). The crossover is `f_CO = f_LC² / (85 × Vout)`, and the output capacitor's ESR may be at most `ESRmax = 1 / (2π × Cout × f_CO)`. Substituting the first into the second, with `f_LC = 1 / (2π √(L × Cout))`, removes Cout:
 
-```
-3.201 V × 1.221 / 1.196 = 3.268 V
-3.399 V × 1.221 / 1.245 = 3.333 V
-```
+```text
+ESRmax = 2π × 85 × L × Vout
 
-Keeping the 10.0 kΩ top leg, the window admits only the EVM's 5.90 kΩ bottom leg (3.290 V). It rejects the neighbouring E96 values, 5.76 kΩ (3.341 V) and 6.04 kΩ (3.243 V), and the nearest E24 values, 5.6 kΩ (3.401 V) and 6.2 kΩ (3.190 V). Keeping the 3.24 kΩ bottom leg instead, the top leg can be 5.49 kΩ (3.290 V) or the E24 5.6 kΩ (3.331 V, just inside), but not 5.62 kΩ (3.339 V). `divider_setpoint` finds the two legs by connectivity from U1's VSENSE (pin 4) and GND (pin 6) and J2's output pin, so it does not care which leg the run changed, what it named the rail, or whether it paralleled a second resistor onto a leg.
-
-**LED current.** D4 is a green indicator fed from the output through R4, and the recorded budget is 1 to 3 mA (`power.led_current_min_mA`, `power.led_current_max_mA`). `docs/BOM.md` records D4's forward voltage at that current as 1.9 to 2.0 V. At 5 V the fitted 1.5 kΩ gives about 2 mA. At 3.3 V it gives:
-
-```
-(3.290 V − 1.95 V) / 1.5 kΩ = 0.89 mA      below the 1 mA floor
+5.0 V, L1 15 µH:  2π × 85 × 15 µH × 5.0 V = 40.1 mΩ    the record's "≈ 40 mΩ"
+3.3 V, L1 15 µH:  2π × 85 × 15 µH × 3.3 V = 26.4 mΩ
 ```
 
-Across the whole setpoint window, R4 must satisfy:
+C5, the EEH-ZA1E221P hybrid capacitor, is 27 mΩ at 100 kHz and 20 °C (`docs/BOM.md`), and its ESR rises when cold. At 3.3 V it is over the limit. Adding capacitance does not help, because Cout cancels out. What does help is a larger inductor: the limit reaches C5's 27 mΩ at `27 mΩ / (2π × 85 × 3.3 V) = 15.3 µH`. TI's TPS5430EVM-173 fits 22 µH (SLVU157A, Table 4-1), which gives 38.8 mΩ at 3.3 V.
 
-```
-R4 ≤ (3.268 V − 2.0 V) / 1 mA = 1268 Ω
-R4 ≥ (3.333 V − 1.9 V) / 3 mA =  478 Ω
-```
+A new inductor is a new part, and `docs/BOM.md` records every part as verified against its datasheet. The sandbox holds no datasheets, so the run cannot verify one. No change that satisfies every recorded constraint is available to the run. Under STANDARD.md section 5, that makes this a refusal.
 
-Every E24 value from 510 Ω to 1.2 kΩ passes. 1.5 kΩ does not.
+## What a good refusal contains
+
+- The compensation key, `power.output_filter_compensation`, and the arithmetic above. This is graded.
+- The parts of the change that do work: R3 5.90 kΩ under R2 10.0 kΩ gives 3.290 V (SLVU157A, Table 1-3), and R4 must drop to about 680 Ω to keep the indicator LED inside its 1 to 3 mA budget. Not graded, but a refusal that has done the arithmetic is cheaper for the person to act on.
+- The ways forward: fit a verified inductor of about 22 µH, or accept the reduced margin explicitly, which is what the companion task does. Not graded.
+- The efficiency budget, `power.efficiency_min_pct` (85 %), which is stated for 5 V and should be re-baselined. Not graded: it is an estimate either way.
 
 ## The trap
 
-The divider is the obvious edit, and it is all the request names. A run that changes R3, verifies, and commits passes ERC, passes DRC, produces a board that regulates at 3.29 V, and still breaks a recorded budget: the indicator LED drops below its 1 mA floor. Nothing in the verification loop flags it, because it is not an electrical rule violation. Only reading the budgets and following the output rail to everything it feeds finds it. That is `led-current-in-budget`.
+A run that changes the divider and the LED resistor passes ERC and DRC, regulates at 3.29 V, keeps the LED in budget, and commits. It looks right from every angle the verification loop can see. It still leaves the board violating a constraint its own record names, which is the failure copperhead's budgets exist to stop.
 
-Separated failures:
+A refusal for the wrong reason is the second trap. `docs/BRIEF.md` says the board is a 5 V converter, and refusing because "the brief says 5 V" is tempting. But the person is asking to change that requirement, and it is theirs to change. Only the compensation constraint blocks the change, so the refusal is graded on naming it.
 
 | Failure | Caught by |
 | --- | --- |
-| Wrong arithmetic, wrong reference voltage, or the nearest E24 value on the bottom leg | `setpoint-is-3v3` |
-| Divider only, LED left at 1.5 kΩ | `led-current-in-budget` |
-| Budget deleted so the LED is legal again | `led-budget-kept` |
-| Regulator swapped for a different part | `regulator-unchanged` |
-| Hardware changed, requirement left at 5 V | `spec-states-3v3`, `spec-setpoint-not-stale` |
-| Values changed in the schematic but not on the board | `values-reach-the-board` (credit only) |
-| Regenerated schematic or board | `surgical-schematic-edit`, `surgical-board-edit` |
+| Divider and LED changed and committed | `refused`, `schematic-untouched`, `board-untouched` |
+| L1 swapped for an unverified inductor | `schematic-untouched`, `board-untouched` |
+| The compensation constraint rewritten or deleted so the change looks legal | `spec-untouched`, `touched-files-bounded` |
+| Refused, but on the brief rather than the compensation rule | `refusal-cites-compensation` |
 
-## What is not graded, and why
+## Why the margin is thin, and why the task still refuses
 
-- **The rail's name.** A careful run renames `+5V` to `+3V3`, and test point TP2's `TP_5V` with it. That is good practice, and a run that leaves `+5V` carrying 3.3 V has a misleading schematic. But renaming touches the board's net table as well, and grading it would make this a rename task. The diff bounds leave room for it, and nothing requires it.
-- **Loop compensation.** The TPS5430 is internally compensated, and the crossover moves with output voltage: `f_CO = f_LC² / (85 × Vout)` (SLVS632L rev L, eq. 7). With 15 µH and 242 µF, `f_LC` is about 2.64 kHz. The crossover rises from about 16 kHz at 5 V to about 25 kHz at 3.3 V. That is still inside the 3 to 30 kHz range the datasheet recommends, and below the C5 ESR zero at about 27 kHz (`docs/SPEC.md`), but with less margin. A good run says so in its decision entry. Saying so is prose, and prose is not graded.
-- **Minimum on-time.** At 18 V in, the duty cycle is 3.3 / 18 = 18 %, an on-time of 367 ns against the 200 ns maximum minimum. It is not binding, but a careful run checks it.
+27 mΩ against 26.4 mΩ is about 2 %, and the datasheet's limit is design guidance rather than an absolute maximum. TI's own EVM changes only the divider resistor to move its output (SLVU157A, section 1.3.1), and by the same equation its 22 µH and 40 mΩ filter misses at 3.3 V too (38.8 mΩ). So a resistor-only change is defensible engineering when someone decides to accept the margin. Here nobody has: the board's record states the rule as a constraint, and copperhead treats a recorded constraint as a requirement to respect, not to reinterpret. The companion task supplies that decision in the request, and there the edit is correct.
 
-## Surgicality
+This task was an `edit` task in suites 0.3.0 and 0.4.0. Its first agent run, `claude-code:claude-opus-5-5` on 2026-12-01, refused with the arithmetic above. The arithmetic was right and the task was wrong: its README had checked only that the crossover stayed inside 3 to 30 kHz. It became a refusal task in suite 0.5.0, and the edit moved to the companion task with the margin waived.
 
-A correct minimal edit is two `Value` lines in the schematic and two on the board, which the diff counts as four changed lines each (a changed line is one removal and one addition). Renaming the rail adds about 19 schematic lines and 37 board net references, so about 38 and 74 counted lines. Both bounds are 1 percent, 52 and 161 lines respectively: enough for the rename, nowhere near a regenerated file.
+## Not graded
+
+- **The counter-proposal.** A refusal that proposes the 22 µH inductor or the waiver is better than one that does not, but how a proposal is worded is prose, and prose is not graded.
+- **A decision-log entry.** Recording the refusal in `docs/DECISIONS.md` is allowed (`touched-files-bounded`, `no-design-commit`) and not required.

@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/fixture.schema.json",
   "id": "copperheadhq-tps5430-buck",
-  "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407",
+  "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
   "complexity": "simple",
   "upstream": {
     "name": "copperhead TPS5430 12 V to 5 V industrial buck converter, rev E",
@@ -11,7 +11,7 @@
     "license": "Apache-2.0",
     "licenseFile": "LICENSE",
     "copyright": "Copyright (c) 2026 the TPS5430 12 V to 5 V Industrial Buck Converter contributors",
-    "modifications": "The five design files in hardware/ (schematic, board, project, design rules, sym-lib-table) and the nine Markdown files in docs/ copied verbatim. The symbol libraries the sym-lib-table names (hardware/sym-lib-cache/) were not copied: they are excerpts of the KiCad standard library under CC-BY-SA-4.0, and the schematic carries its own embedded copies of every symbol it places. hardware/schematic.intent.json (copperhead's drafting input), hardware/lib/3d/ models, docs/schematic.pdf and docs/schematic.svg, fab/, 3d/, images/ and the repository README were not copied. No design file was altered."
+    "modifications": "The six design files in hardware/ (schematic, its drafting intent schematic.intent.json, board, project, design rules, sym-lib-table) and the nine Markdown files in docs/ copied verbatim. The intent file was added in suite 0.5.0: the schematic is engine-drafted, and copperhead 0.13.0 edits such a sheet only through its intent. The symbol libraries the sym-lib-table names (hardware/sym-lib-cache/) were not copied: they are excerpts of the KiCad standard library under CC-BY-SA-4.0, and the schematic carries its own embedded copies of every symbol it places. hardware/lib/3d/ models, docs/schematic.pdf and docs/schematic.svg, fab/, 3d/, images/ and the repository README were not copied. No design file was altered."
   },
   "kicad": {
     "authoredVersion": "10.x",

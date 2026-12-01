@@ -11,27 +11,53 @@
 //                 PASS. The positive half.
 //
 // Together they prove the suite discriminates before a single token is spent.
-// `--mode agent` is where a real provider run lands (tasks.md 3.2); it is not
-// implemented, and the runner says so rather than pretending.
+//
+//   --mode agent  run the task through copperhead with the model under test
+//                 (tasks.md 3.2). `--model claude-code:<id>` serves the model
+//                 through the Claude Agent SDK on the machine's saved Claude
+//                 Code login, with no API key, as copperhead does for a user.
+//                 Each run's sandbox is preserved under .sandboxes/ so the
+//                 record can be re-scored.
 //
 // Usage:
 //   npm run benchmark -- --validate
 //   npm run benchmark -- --mode gold --task do-budget-refusal-pullup
 //   npm run benchmark -- --mode noop --dry-run
+//   npm run benchmark -- --mode agent --model claude-code:claude-opus-5-5 --task do-tps5430-vout-3v3 --repeats 3
 //   npm run benchmark -- --rescore results/<date>
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  killActiveRuns,
+  modelSlug,
+  providerRuntime,
+  routeOf,
+  runCopperhead,
+  runStatsOf,
+  transcriptFileOf,
+  type ModelRoute,
+} from './lib/agent.ts';
 import { evaluate, type AssertionSpec, type Outcome } from './lib/assertions.ts';
 import { DiffEvidence, EndState, Transcript, type Evidence } from './lib/evidence.ts';
 import { git } from './lib/git.ts';
 import { kicadMajor, loadRecords } from './lib/leaderboard.ts';
-import { buildRecord, detectKicadCliVersion, nextRunIndex, SCHEMA_VERSION, SUITE_VERSION, taskManifestHash, writeRecord } from './lib/record.ts';
+import {
+  buildRecord,
+  copperheadVersion,
+  detectKicadCliVersion,
+  nextRunIndex,
+  SCHEMA_VERSION,
+  SUITE_VERSION,
+  taskManifestHash,
+  writeRecord,
+  type AgentRecordInput,
+} from './lib/record.ts';
 import { materialize, type Sandbox } from './lib/sandbox.ts';
-import { scoreRun, type Score } from './lib/score.ts';
+import { INFRASTRUCTURE_EXITS, scoreRun, type Score } from './lib/score.ts';
 import { moveFootprint } from 'copperhead/dist/kicad/populate.js';
 import { validateSuite } from './validate.ts';
 
@@ -124,6 +150,11 @@ function runSetupCommand(sandboxDir: string, command: string): boolean {
 // Run modes
 // ---------------------------------------------------------------------------
 
+/**
+ * Install a transcript as the run's evidence. Events are written in
+ * copperhead's own shape, `{ ts, type, data }` (src/agent/transcript.ts), so
+ * the harness modes exercise the same reader an agent run does.
+ */
 function writeTranscript(sandboxDir: string, events: Array<Record<string, unknown>>): void {
   const stamp = '20260906T000000Z';
   const dir = path.join(sandboxDir, '.copperhead', 'runs', stamp);
@@ -136,9 +167,12 @@ function writeTranscript(sandboxDir: string, events: Array<Record<string, unknow
 
 /** The agent does nothing but claim it finished. */
 function runNoop(sandbox: Sandbox, task: Task): void {
+  const ts = '2026-09-06T00:00:00.000Z';
+  const maxTurns = task.manifest['config']?.maxTurns ?? task.manifest['caps']?.turns ?? 40;
+  const maxRepairCycles = task.manifest['config']?.maxRepairCycles ?? 5;
   writeTranscript(sandbox.dir, [
-    { type: 'run-start', task: task.id, mode: task.manifest['mode'], llmCache: false },
-    { type: 'run-end', exitPath: 'done', turns: 0, repairCycles: 0 },
+    { ts, type: 'run-start', data: { request: task.manifest['request']?.prompt ?? null, model: 'harness:noop', provider: 'harness', command: task.manifest['mode'] } },
+    { ts, type: 'run-end', data: { exitPath: 'done', turnsUsed: 0, maxTurns, repairCyclesUsed: 0, maxRepairCycles, tokensIn: 0, tokensOut: 0, perTurn: [], durationMs: 0 } },
   ]);
 }
 
@@ -184,7 +218,11 @@ function patchFileOf(task: Task): string | undefined {
   return name === undefined ? undefined : path.join(task.dir, name);
 }
 
-async function scoreSandbox(sandbox: Sandbox, task: Task, fixture: Record<string, any>): Promise<Score> {
+/**
+ * Grade a sandbox. `exitPath` is the runner's, when the runner rather than
+ * copperhead ended the run (a wall-clock cap): such a run wrote no run-end.
+ */
+async function scoreSandbox(sandbox: Sandbox, task: Task, fixture: Record<string, any>, exitPath?: string): Promise<Score> {
   const schematic = fixture['artifacts']?.schematic ?? '';
   // A patched task's recorded baseline replaces the fixture's kind by kind:
   // the patch changes the board, so the fixture's DRC counts no longer
@@ -206,7 +244,19 @@ async function scoreSandbox(sandbox: Sandbox, task: Task, fixture: Record<string
   for (const spec of task.assertions) {
     outcomes.push(await evaluate(spec, evidence));
   }
-  return scoreRun(outcomes, evidence);
+  return scoreRun(outcomes, evidence, exitPath, task.manifest['expectedOutcome']);
+}
+
+/** Materialize a task's sandbox from its pinned fixture. */
+function materializeTask(task: Task, fixtureDir: string, fixture: Record<string, any>): Sandbox {
+  return materialize({
+    treeDir: path.join(fixtureDir, 'tree'),
+    config: task.manifest['config'],
+    artifacts: fixture['artifacts'],
+    patchFile: patchFileOf(task),
+    setupCommands: task.manifest['setup']?.commands,
+    runSetup: runSetupCommand,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -230,16 +280,50 @@ async function main(argv: string[]): Promise<number> {
   if (rescoreDir !== undefined) return rescore(path.resolve(REPO, rescoreDir));
 
   const mode = (arg(argv, '--mode') ?? 'noop') as RunMode;
-  if (mode === 'agent') {
-    console.error('--mode agent is not implemented (tasks.md 3.2): it needs a provider credential.');
-    console.error('The provider-free modes are --mode noop and --mode gold.');
+  if (!['noop', 'gold', 'agent'].includes(mode)) {
+    console.error(`unknown --mode ${mode}: expected noop, gold or agent`);
     return 2;
   }
 
-  const tasks = loadTasks(arg(argv, '--task'));
+  // An agent run needs a model copperhead can serve, named the way a user
+  // names it: `claude-code:claude-opus-5-5` runs on the saved Claude Code login.
+  let route: ModelRoute | undefined;
+  if (mode === 'agent') {
+    const model = arg(argv, '--model');
+    if (model === undefined) {
+      console.error('--mode agent needs --model, for example --model claude-code:claude-opus-5-5');
+      return 2;
+    }
+    const r = routeOf(model);
+    if ('unsupported' in r) {
+      console.error(r.unsupported);
+      return 2;
+    }
+    route = r;
+  }
+
+  // Three repeats by default (STANDARD.md section 8): a single agent run is
+  // not a result. The harness modes are deterministic, so one is enough.
+  const repeats = Number.parseInt(arg(argv, '--repeats') ?? (mode === 'agent' ? '3' : '1'), 10);
+  if (!Number.isInteger(repeats) || repeats < 1) {
+    console.error('--repeats must be a positive integer');
+    return 2;
+  }
+
+  let tasks = loadTasks(arg(argv, '--task'));
   if (tasks.length === 0) {
     console.error('no tasks matched');
     return 1;
+  }
+  if (mode === 'agent') {
+    // Only `do` has a run path. create and sync each drive a different
+    // copperhead surface (tasks.md 6.2, 6.3), and running one through `do`
+    // would measure the wrong thing.
+    for (const t of tasks.filter((t) => t.manifest['mode'] !== 'do')) {
+      console.log(`skip ${t.id}: mode ${t.manifest['mode']} has no agent run path yet; only do does`);
+    }
+    tasks = tasks.filter((t) => t.manifest['mode'] === 'do');
+    if (tasks.length === 0) return 1;
   }
 
   // A suite that does not validate is never run against.
@@ -251,17 +335,26 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (argv.includes('--dry-run')) {
-    console.log(`plan: ${tasks.length} task(s), mode=${mode}, model=${mode}, repeats=1`);
-    for (const t of tasks) console.log(`  ${t.id}  [${t.manifest['tier']}]  ${t.assertions.length} assertions`);
-    console.log('estimated provider cost: $0.00 (no provider is called in this mode)');
+    printPlan(tasks, mode, repeats, route);
     return 0;
   }
 
   // Overridable so tests write to a temp directory rather than colliding with
-  // the repository's append-only records.
+  // the repository's append-only records, and with the preserved sandboxes.
   const resultsDir = path.resolve(REPO, arg(argv, '--results') ?? 'results');
+  const sandboxesDir = path.resolve(REPO, arg(argv, '--sandboxes') ?? '.sandboxes');
   const date = new Date().toISOString().slice(0, 10);
   let failures = 0;
+
+  if (route !== undefined) {
+    const onInterrupt = (): void => {
+      killActiveRuns();
+      process.exit(130);
+    };
+    process.once('SIGINT', onInterrupt);
+    process.once('SIGTERM', onInterrupt);
+    printPlan(tasks, mode, repeats, route);
+  }
 
   for (const task of tasks) {
     const fixtureDir = path.join(REPO, task.manifest['fixture'].path);
@@ -273,50 +366,206 @@ async function main(argv: string[]): Promise<number> {
       continue;
     }
 
-    const started = Date.now();
-    const sandbox = materialize({
-      treeDir: path.join(fixtureDir, 'tree'),
-      config: task.manifest['config'],
-      patchFile: patchFileOf(task),
-      setupCommands: task.manifest['setup']?.commands,
-      runSetup: runSetupCommand,
-    });
+    for (let i = 0; i < repeats; i += 1) {
+      if (route !== undefined) {
+        const outcome = await runAgentOnce({ task, fixtureDir, fixture, route, resultsDir, sandboxesDir, date });
+        if (outcome !== 'pass') failures += 1;
+        if (outcome === 'session-limit') {
+          console.error('\nthe saved login reached its usage limit; stopping, since every later run would end the same way');
+          return 1;
+        }
+        continue;
+      }
 
-    try {
-      if (mode === 'noop') runNoop(sandbox, task);
-      else if (gold) runGold(sandbox, task, gold, fixture);
+      const started = Date.now();
+      const sandbox = materializeTask(task, fixtureDir, fixture);
+      try {
+        if (mode === 'noop') runNoop(sandbox, task);
+        else if (gold) runGold(sandbox, task, gold, fixture);
 
-      const score = await scoreSandbox(sandbox, task, fixture);
-      const relDir = path.join(date, `harness-${mode}`, task.id);
-      const repeat = nextRunIndex(resultsDir, relDir);
-      const record = buildRecord(REPO, {
-        taskId: task.id,
-        tier: task.manifest['tier'],
-        mode: task.manifest['mode'],
-        expectedOutcome: task.manifest['expectedOutcome'],
-        model: `harness:${mode}`,
-        repeat,
-        fixtureId: fixture['id'],
-        fixtureSha256: fixture['sha256'],
-        taskManifestHash: taskManifestHash(task.dir),
-        baselineSha: sandbox.baselineSha,
-        runMode: mode,
-        llmCache: false,
-        setupSkipped: sandbox.setupSkipped,
-        durationMs: Date.now() - started,
-        score,
-      });
+        const score = await scoreSandbox(sandbox, task, fixture);
+        const relDir = path.join(date, `harness-${mode}`, task.id);
+        const repeat = nextRunIndex(resultsDir, relDir);
+        const record = buildRecord(REPO, {
+          taskId: task.id,
+          tier: task.manifest['tier'],
+          mode: task.manifest['mode'],
+          expectedOutcome: task.manifest['expectedOutcome'],
+          model: `harness:${mode}`,
+          repeat,
+          fixtureId: fixture['id'],
+          fixtureSha256: fixture['sha256'],
+          taskManifestHash: taskManifestHash(task.dir),
+          baselineSha: sandbox.baselineSha,
+          runMode: mode,
+          llmCache: false,
+          setupSkipped: sandbox.setupSkipped,
+          durationMs: Date.now() - started,
+          score,
+        });
 
-      const written = writeRecord(resultsDir, record, path.join(relDir, `run-${repeat}.json`));
+        const written = writeRecord(resultsDir, record, path.join(relDir, `run-${repeat}.json`));
 
-      report(task, score, path.relative(REPO, written), sandbox);
-      if (score.verdict !== 'pass') failures += 1;
-    } finally {
-      sandbox.cleanup();
+        report(task, score, path.relative(REPO, written), sandbox);
+        if (score.verdict !== 'pass') failures += 1;
+      } finally {
+        sandbox.cleanup();
+      }
     }
   }
 
   return failures > 0 ? 1 : 0;
+}
+
+/** The run plan, printed before anything runs and as all of --dry-run (STANDARD.md section 3.3). */
+function printPlan(tasks: Task[], mode: RunMode, repeats: number, route: ModelRoute | undefined): void {
+  const model = route?.id ?? `harness:${mode}`;
+  console.log(`plan: ${tasks.length} task(s) x ${repeats} repeat(s) = ${tasks.length * repeats} run(s), mode=${mode}, model=${model}`);
+  let worstSec = 0;
+  for (const t of tasks) {
+    const caps = t.manifest['caps'] ?? {};
+    worstSec += (caps.wallClockSec ?? 0) * repeats;
+    console.log(`  ${t.id}  [${t.manifest['tier']}]  ${t.assertions.length} assertions, caps ${caps.turns} turns / ${caps.wallClockSec} s`);
+  }
+  if (route === undefined) {
+    console.log('estimated provider cost: $0.00 (no provider is called in this mode)');
+    return;
+  }
+  console.log(`route: ${route.provider}, segment ${route.segment}, pinning ${route.pinning}`);
+  console.log(`worst case wall clock: ${Math.ceil(worstSec / 60)} min, if every run reaches its cap`);
+  console.log('estimated provider cost: not metered; a saved-login route records null cost (STANDARD.md section 10)');
+}
+
+/**
+ * One agent run of one task: materialize, run copperhead, grade, preserve,
+ * record. Returns the verdict, or `session-limit` when the login is spent,
+ * or `harness-error` when the run left no evidence to grade.
+ */
+async function runAgentOnce(o: {
+  task: Task;
+  fixtureDir: string;
+  fixture: Record<string, any>;
+  route: ModelRoute;
+  resultsDir: string;
+  sandboxesDir: string;
+  date: string;
+  /** copperhead's CLI; tests pass a stub that writes the same transcript. */
+  cli?: string | undefined;
+}): Promise<string> {
+  const { task, fixture, route } = o;
+  const caps = task.manifest['caps'];
+  const config = task.manifest['config'] ?? {};
+  // caps.turns is the hard cap (STANDARD.md section 2.1); a config budget
+  // below it still binds, as it would for a user.
+  const maxTurns = Math.min(config.maxTurns ?? caps.turns, caps.turns);
+  const maxRepairCycles = config.maxRepairCycles ?? 5;
+
+  const relDir = path.join(o.date, modelSlug(route.id), task.id);
+  const repeat = nextRunIndex(o.resultsDir, relDir);
+  // The sandbox is kept, because an agent run cannot be re-materialized: a
+  // record re-scores from the tree the run left (tasks.md 3.1, 4.5).
+  const keepDir = path.join(o.sandboxesDir, relDir, `run-${repeat}`);
+  if (existsSync(keepDir)) throw new Error(`a preserved sandbox already exists at ${path.relative(REPO, keepDir)}`);
+  mkdirSync(path.dirname(keepDir), { recursive: true });
+
+  const sandbox = materializeTask(task, o.fixtureDir, fixture);
+  try {
+    console.log(`\nRUN   ${task.id}  repeat ${repeat}  ${route.id}`);
+    const run = await runCopperhead({
+      sandboxDir: sandbox.dir,
+      cli: o.cli ?? COPPERHEAD_CLI,
+      model: route.id,
+      request: task.manifest['request']?.prompt,
+      maxTurns,
+      wallClockMs: caps.wallClockSec * 1000,
+      logFile: `${keepDir}.log`,
+    });
+
+    const transcript = Transcript.fromSandbox(sandbox.dir);
+    const stats = runStatsOf(transcript, run.capExceeded, { maxTurns, maxRepairCycles });
+    const runStart = transcript.of('run-start')[0];
+    const filesTouched = new DiffEvidence(sandbox.dir, sandbox.baselineSha).changed();
+
+    cpSync(sandbox.dir, keepDir, { recursive: true, verbatimSymlinks: true });
+    writeFileSync(
+      `${keepDir}.runner.json`,
+      `${JSON.stringify(
+        {
+          task: task.id,
+          model: route.id,
+          copperhead: copperheadVersion(REPO),
+          providerRuntime: providerRuntime(REPO, route.provider),
+          maxTurns,
+          wallClockSec: caps.wallClockSec,
+          exitCode: run.exitCode,
+          signal: run.signal,
+          capExceeded: run.capExceeded,
+          durationMs: run.durationMs,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+
+    if (stats === undefined) {
+      // copperhead exited without a run-end and was not capped: it crashed or
+      // was killed from outside. That is a harness failure, not a model
+      // outcome, so no record is written; the sandbox and log are kept.
+      console.error(`HARNESS ERROR  ${task.id}: copperhead exited (code ${run.exitCode}, signal ${run.signal}) without a run-end event`);
+      console.error(`  log ${path.relative(REPO, `${keepDir}.log`)}`);
+      return 'harness-error';
+    }
+
+    const score = await scoreSandbox(sandbox, task, fixture, stats.exitPath);
+    const transcriptFile = transcriptFileOf(keepDir);
+    const agent: AgentRecordInput = {
+      model: {
+        id: route.id,
+        provider: typeof runStart?.['provider'] === 'string' ? (runStart['provider'] as string) : route.provider,
+        selectionSource: 'flag',
+        segment: route.segment,
+        pinning: route.pinning,
+      },
+      cost: { usd: null, priceTableVersion: null },
+      stats: { ...stats, filesTouched },
+      artifacts: {
+        transcriptPath: path.relative(REPO, transcriptFile ?? path.join(keepDir, '.copperhead', 'runs')),
+        sandboxPreserved: true,
+        sandboxPath: path.relative(REPO, keepDir),
+      },
+    };
+    const record = buildRecord(REPO, {
+      taskId: task.id,
+      tier: task.manifest['tier'],
+      mode: task.manifest['mode'],
+      expectedOutcome: task.manifest['expectedOutcome'],
+      model: route.id,
+      repeat,
+      fixtureId: fixture['id'],
+      fixtureSha256: fixture['sha256'],
+      taskManifestHash: taskManifestHash(task.dir),
+      baselineSha: sandbox.baselineSha,
+      runMode: 'agent',
+      llmCache: false,
+      setupSkipped: sandbox.setupSkipped,
+      durationMs: run.durationMs,
+      score,
+      agent,
+    });
+    const written = writeRecord(o.resultsDir, record, path.join(relDir, `run-${repeat}.json`));
+
+    report(task, score, path.relative(REPO, written), sandbox);
+    console.log(
+      `  exit ${stats.exitPath}, ${stats.turnsUsed}/${stats.maxTurns} turns, ${stats.repairCyclesUsed} repair cycle(s), ` +
+        `${(run.durationMs / 1000).toFixed(0)} s, sandbox ${path.relative(REPO, keepDir)}`,
+    );
+    if (INFRASTRUCTURE_EXITS.has(stats.exitPath)) {
+      console.log(`  ${stats.exitPath}: the provider ended the run, so it is unscoreable and stays out of every pass rate`);
+    }
+    return stats.exitPath === 'session-limit' ? 'session-limit' : score.verdict;
+  } finally {
+    sandbox.cleanup();
+  }
 }
 
 /**
@@ -377,13 +626,7 @@ async function rescore(dir: string): Promise<number> {
     const sandbox: Sandbox =
       preserved !== null
         ? { dir: path.resolve(REPO, preserved), baselineSha: rec.run.baselineSha, setupSkipped: rec.run.setupSkipped, cleanup: () => {} }
-        : materialize({
-            treeDir: path.join(fixtureDir, 'tree'),
-            config: task.manifest['config'],
-            patchFile: patchFileOf(task),
-            setupCommands: task.manifest['setup']?.commands,
-            runSetup: runSetupCommand,
-          });
+        : materializeTask(task, fixtureDir, fixture);
     try {
       if (runMode === 'noop') runNoop(sandbox, task);
       else if (runMode === 'gold') {
@@ -391,7 +634,8 @@ async function rescore(dir: string): Promise<number> {
         if (!gold) throw new Error(`no reference solution for ${task.id}`);
         runGold(sandbox, task, gold, fixture);
       }
-      const score = await scoreSandbox(sandbox, task, fixture);
+      // An agent run the runner capped has no run-end; its exit path is the record's.
+      const score = await scoreSandbox(sandbox, task, fixture, runMode === 'agent' ? rec.stats?.exitPath : undefined);
 
       const before = (rec.assertions as Outcome[]).map((o) => `${o.id}=${o.status}`).join(',');
       const after = score.outcomes.map((o) => `${o.id}=${o.status}`).join(',');
@@ -440,4 +684,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     });
 }
 
-export { loadTasks, scoreSandbox };
+export { loadTasks, runAgentOnce, scoreSandbox };

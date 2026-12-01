@@ -57,6 +57,7 @@ export interface ResultRecord {
   };
   model?: { id?: string; provider?: string; segment?: Segment; pinning?: 'strong' | 'weak' };
   cost?: { usd: number | null; priceTableVersion: string | null };
+  stats?: { exitPath: string; turnsUsed: number; maxTurns: number; tokensIn: number; tokensOut: number };
   artifacts?: { transcriptPath: string; sandboxPreserved: boolean; sandboxPath?: string | null };
   verdict: Verdict;
   partialCredit: number;

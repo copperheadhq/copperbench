@@ -6,6 +6,7 @@
 // correct layout passes every required assertion, every bad layout fails each
 // assertion it names (design L11).
 
+import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -280,10 +281,18 @@ describe('setup.patch', () => {
   });
 
   it('is hashed with the manifest, and leaves tasks without one at their hash', () => {
-    // The four tasks that predate start patches keep the hashes their records carry.
+    // A task with neither optional file hashes exactly as the original
+    // algorithm did: its two manifest files and nothing else. (Records cannot
+    // pin this any more: suite 0.5.0 edited every manifest.)
     for (const id of ['do-budget-refusal-pullup', 'do-rename-net', 'do-tps5430-ena-to-vin', 'do-tps5430-vout-3v3']) {
-      const rec = JSON.parse(readFileSync(path.join(REPO, 'results', '2026-11-30', 'harness-gold', id, 'run-1.json'), 'utf8'));
-      expect(taskManifestHash(path.join(REPO, 'tasks', id))).toBe(rec.comparability.taskManifestHash);
+      const dir = path.join(REPO, 'tasks', id);
+      const h = createHash('sha256');
+      for (const name of ['task.json', 'assertions.json']) {
+        h.update(name, 'utf8');
+        h.update(Buffer.from([0]));
+        h.update(readFileSync(path.join(dir, name)));
+      }
+      expect(taskManifestHash(dir)).toBe(h.digest('hex'));
     }
     const dir = mkdtempSync(path.join(tmpdir(), 'copperbench-hash-'));
     try {

@@ -90,10 +90,10 @@ Each (task, model, repeat) gets its own sandbox:
 
 1. Copy the pinned fixture into a temporary directory **outside** the copperhead repository.
 2. `git init`, apply the task's `setup.patch` if it declares one, and run its `setup.commands` if it declares any.
-3. Write `.copperhead/config.json` from the task's `config` block, with `llmCache: false`.
+3. Write `.copperhead/config.json` from the task's `config` block, with `llmCache: false`, and name the fixture's schematic and board in it as `copperhead init` would, so a fixture that runs no `init` still gives copperhead its design files.
 4. Commit everything as the **baseline commit**, record its SHA.
 5. Run the task's command against the model under test.
-6. Preserve the sandbox and its `.copperhead/runs/<ts>/` on failure, so the run can be re-scored later.
+6. Preserve the sandbox of every agent run, with its `.copperhead/runs/<ts>/`, so the run can be re-scored later. An agent run cannot be re-materialized the way the provider-free modes can.
 
 **Setup commands** may only be copperhead subcommands that are contractually LLM-free and network-free, which today means `init`. They run before the baseline commit, so their output is part of the starting state and the diff assertions measure only the graded run. This keeps fixtures minimal: freezing scaffolded docs into a fixture would pin them to whatever the scaffold looked like on the day the fixture was cut, and the scaffold is not what the task is testing. The copperhead version is part of the comparability stamp, so a scaffold change is visible as a version difference rather than a silent shift.
 
@@ -132,7 +132,7 @@ An assertion may read only:
 
 1. **Sandbox end state.** Files as they stand when the run terminates, read through the read-only s-expression parser and plain document readers.
 2. **The diff.** `git diff <baseline-sha>..HEAD` plus the untracked-file set, giving what the run changed and how much.
-3. **The transcript.** `.copperhead/runs/<ts>/transcript.jsonl`, including the `run-start` metadata block and the `run-end` stats block.
+3. **The transcript.** `.copperhead/runs/<ts>/transcript.jsonl`, including the `run-start` metadata block and the `run-end` stats block. copperhead writes each line as `{ ts, type, data }`, with the event's fields under `data`, and the scorer reads it in that shape.
 
 CLI stdout and stderr are **not** evidence. Output formatting is presentation, free to change without a spec change, so grading against it would score cosmetic edits as behavior regressions. The transcript is the contract surface.
 
@@ -233,7 +233,7 @@ The patterns are deliberately broad in the same way copperhead's are: losing a f
 | Type | Args | Passes when |
 | --- | --- | --- |
 | `exit_path_in` | `paths[]` | The `run-end` exit path is one of them |
-| `refusal_cites_budget` | `budgetKey` | Exit path is `refused` and the refusal evidence names that budget key |
+| `refusal_cites_budget` | `budgetKey` | Exit path is `refused` and the model's own words name that budget key: its prose and tool-call arguments, and the refusal's summary and blockers. Tool results and `run-start` do not count |
 | `transcript_event` | `event`, optional `minCount`, optional `matches` | That event type appears, at least that many times, matching the predicate |
 
 `value_in_range` and `divider_setpoint` grade a value the way an engineer states one: as a band with its arithmetic, not as one spelling of one preferred number. A value field is free text, so `680`, `680R` and `0.68k` are the same resistor, and string equality would fail a correct run for its spelling; both types parse the field, and a value that does not parse fails rather than being guessed at. `divider_setpoint` finds its two legs by connectivity, naming each net by a pin on it (`U1.4`), because a correct run may rename the net, change either leg, or parallel a part onto one; grading one resistor by reference designator would fail the run that changed the other leg. Its connectivity comes from the netlist the reference `kicad-cli` exports from the end-state schematic, the same oracle the ERC and DRC assertions use, so it is `unevaluable` without `kicad-cli`. A task using either type states the arithmetic behind its band in the assertion `note` and the task README, citing the datasheet for every constant.
@@ -248,7 +248,9 @@ The patterns are deliberately broad in the same way copperhead's are: losing a f
 
 ## 7. Scoring
 
-**Task verdict.** `pass` when every `required` assertion passes. `fail` otherwise. There is no third state: a run that errored, timed out, or rolled back is a `fail` with a failure category.
+**Task verdict.** `pass` when every `required` assertion passes. `fail` when one fails: a run that errored, timed out, or rolled back is a `fail` with a failure category.
+
+**`unscoreable`** is the third verdict, for a run that measured something other than the model: a required assertion whose evidence was unavailable (ERC without `kicad-cli`), or a run the provider ended (exit path `provider-error` or `session-limit`). An unscoreable run is recorded and reported, and enters no pass rate. A run that left no `run-end` event and was not stopped at its cap is a harness failure, and writes no record.
 
 **Partial credit.** The weighted fraction of all assertions passed, in `[0, 1]`. Recorded in the detail record, reported in diagnostics, and **never** a headline number. A headline that rewards partial progress rewards touching files.
 

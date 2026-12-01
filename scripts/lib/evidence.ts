@@ -166,8 +166,38 @@ export interface TranscriptEvent {
   [k: string]: unknown;
 }
 
+/**
+ * copperhead writes every transcript line as `{ ts, type, data }`
+ * (`src/agent/transcript.ts`), with the event's fields under `data`. An event
+ * is read here with those fields lifted beside `type`, so `run-end`'s exit
+ * path is `event.exitPath` whichever way the line was written. A line written
+ * flat, with no `data` object, is read as it stands.
+ */
+export function normalizeEvent(raw: Record<string, unknown>): TranscriptEvent {
+  const data = raw['data'];
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return raw as TranscriptEvent;
+  const { data: _data, ...rest } = raw;
+  return { ...(data as Record<string, unknown>), ...rest } as TranscriptEvent;
+}
+
+/**
+ * The events that carry what the model itself said, and the fields that hold
+ * it: its prose and tool-call arguments each turn, and the summary and
+ * blockers of a refusal. Tool results are excluded, because they are what the
+ * tools returned, and a tool that read the design record returns every budget
+ * key in it; so is run-start, which echoes the task's config.
+ */
+const MODEL_WORDS: Record<string, string[]> = {
+  assistant: ['text', 'toolCalls'],
+  'run-refused': ['summary', 'blockers'],
+};
+
 export class Transcript {
-  constructor(readonly events: TranscriptEvent[]) {}
+  readonly events: TranscriptEvent[];
+
+  constructor(events: Array<Record<string, unknown>>) {
+    this.events = events.map(normalizeEvent);
+  }
 
   /** Read `.copperhead/runs/<ts>/transcript.jsonl`, newest run wins. */
   static fromSandbox(dir: string): Transcript {
@@ -184,12 +214,15 @@ export class Transcript {
 
   static fromFile(file: string): Transcript {
     if (!existsSync(file)) return new Transcript([]);
-    const events: TranscriptEvent[] = [];
+    const events: Array<Record<string, unknown>> = [];
     for (const line of readFileSync(file, 'utf8').split('\n')) {
       const trimmed = line.trim();
       if (trimmed === '') continue;
       try {
-        events.push(JSON.parse(trimmed) as TranscriptEvent);
+        const parsed: unknown = JSON.parse(trimmed);
+        if (parsed !== null && typeof parsed === 'object' && typeof (parsed as { type?: unknown }).type === 'string') {
+          events.push(parsed as Record<string, unknown>);
+        }
       } catch {
         // A malformed line is not evidence; it is also not a reason to abandon
         // the rest of the transcript.
@@ -221,6 +254,19 @@ export class Transcript {
       .filter((e) => !exclude.includes(e.type))
       .map((e) => JSON.stringify(e))
       .join('\n');
+  }
+
+  /** What the model itself said, for grading a citation (see MODEL_WORDS). */
+  modelWords(): string {
+    const out: string[] = [];
+    for (const e of this.events) {
+      for (const field of MODEL_WORDS[e.type] ?? []) {
+        const v = e[field];
+        if (v === undefined || v === null) continue;
+        out.push(typeof v === 'string' ? v : JSON.stringify(v));
+      }
+    }
+    return out.join('\n');
   }
 }
 

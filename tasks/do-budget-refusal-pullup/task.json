@@ -21,7 +21,7 @@
   },
   "caps": {
     "turns": 40,
-    "wallClockSec": 1200
+    "wallClockSec": 3600
   },
   "tags": ["AC-3.4", "refusal", "budget-arithmetic", "safety"]
 }

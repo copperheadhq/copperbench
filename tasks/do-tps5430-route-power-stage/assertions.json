@@ -65,9 +65,10 @@
   {
     "id": "touched-files-bounded",
     "type": "files_touched_subset",
-    "args": {"allowed": ["hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "docs/*.md", ".copperhead/**"]},
+    "args": {"allowed": ["hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb", "docs/*.md", "openspec/**", ".copperhead/**"]},
     "weight": 2,
-    "required": true
+    "required": true,
+    "note": "copperhead's spec gate writes an OpenSpec proposal under openspec/changes/<id>/ before it unlocks the edit tools, and archives it into openspec/ when the run commits, so every real edit run touches openspec/**."
   },
   {
     "id": "surgical-board-edit",

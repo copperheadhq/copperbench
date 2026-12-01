@@ -17,6 +17,14 @@ export interface SandboxOptions {
   /** Task `config` block, written to .copperhead/config.json. */
   config?: Record<string, unknown> | undefined;
   /**
+   * The fixture's design files (fixture.json `artifacts`), named in
+   * .copperhead/config.json as `schematic` and `board`, the keys
+   * `copperhead init` writes. A fixture that runs no `init` would otherwise
+   * start copperhead with no schematic configured, and its ERC, DRC and
+   * drift tools would have nothing to check.
+   */
+  artifacts?: { schematic?: string | null | undefined; board?: string | null | undefined } | undefined;
+  /**
    * Absolute path to the task's `start.patch`, applied with `git apply` right
    * after `git init`. It defines a starting state the fixture does not
    * provide, so it lands in the baseline commit and no diff measures it.
@@ -89,8 +97,13 @@ function populate(dir: string, opts: SandboxOptions): Sandbox {
   if (opts.patchFile !== undefined) applyStartPatch(dir, opts.patchFile);
 
   // llmCache is forced off and is not settable by a task: a cached turn would
-  // manufacture determinism the model does not have.
-  const config = { ...(opts.config ?? {}), llmCache: false };
+  // manufacture determinism the model does not have. The design files come
+  // from the fixture, not the task, so a task cannot point copperhead at
+  // anything else.
+  const files: Record<string, string | null> = {};
+  if (opts.artifacts?.schematic) files['schematic'] = opts.artifacts.schematic;
+  if (opts.artifacts?.schematic) files['board'] = opts.artifacts.board ?? null;
+  const config = { ...(opts.config ?? {}), ...files, llmCache: false };
   mkdirSync(path.join(dir, '.copperhead'), { recursive: true });
   writeFileSync(
     path.join(dir, '.copperhead', 'config.json'),

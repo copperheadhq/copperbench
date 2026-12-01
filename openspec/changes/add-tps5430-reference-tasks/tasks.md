@@ -29,4 +29,5 @@
 
 - [ ] 4.1 Reconcile with PR #6: one kicad-cli netlist exporter shared by `pin_net_equals` and `divider_setpoint`
 - [ ] 4.2 `create-tps5430-buck` from the datasheet's §7.2.1 operating point, once `create` mode can start from an empty fixture and anchor parts the agent named (under `add-model-benchmark-suite` 6.3)
-- [ ] 4.3 First agent runs on both tasks once `--mode agent` lands
+- [x] 4.3 First agent runs on both tasks once `--mode agent` lands. The first, 2026-12-01, refused `do-tps5430-vout-3v3` with correct arithmetic (see the proposal's revision note)
+- [x] 4.4 Split `do-tps5430-vout-3v3` into a refusal task and `do-tps5430-vout-3v3-accepted`, the edit with the compensation margin waived, with READMEs, reference solutions and harness records under suite 0.5.0

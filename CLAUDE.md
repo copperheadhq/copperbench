@@ -10,9 +10,9 @@ copperbench: a benchmark measuring language models on verified KiCad hardware ed
 
 ## Current state
 
-A working end-to-end loop, minus the agent. Validation, sandbox materialization, the three evidence adapters, 28 of the 32 assertion types (the ERC and DRC checks, `divider_setpoint` and the layout types among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `results/` holds real records from the provider-free run modes.
+A working end-to-end loop. Validation, sandbox materialization, the three evidence adapters, 28 of the 32 assertion types (the ERC and DRC checks, `divider_setpoint` and the layout types among them, when `kicad-cli` is present), verdict computation, result-record writing, and `--rescore` are implemented and tested offline. `--mode agent` runs copperhead's `do` on the saved-login routes (`--model claude-code:<id>` uses the machine's Claude Code login through the Agent SDK, pinned by the `overrides` entry in package.json), keeps each run's sandbox under `.sandboxes/`, and records it with null cost and weak pinning. `results/` holds real records from the provider-free run modes.
 
-**Not implemented:** `--mode agent` (needs a provider credential), four assertion types (`check_clean`, `drift_clean`, `pin_net_equals`, `doc_row_matches`), the aggregate report, `LEADERBOARD.md`, and the paper generator.
+**Not implemented:** agent runs of `create` and `sync` tasks, direct API routes (they need cost from `pricing.json`), portable re-scoring of agent records (the sandbox stays on the machine that ran it), four assertion types (`check_clean`, `drift_clean`, `pin_net_equals`, `doc_row_matches`), the aggregate report, `LEADERBOARD.md`, and the paper generator.
 
 **The run modes.** `--mode noop` does nothing and every discriminating assertion must fail; `--mode gold` applies a reference solution from `test/gold/<task-id>.json` and every evaluable assertion must pass. Together they are the two-sided invariant: an assertion set that passes on a no-op grades nothing, and one that fails on a correct solution is not gradable. Both run at zero provider cost, so a task can be proven to discriminate before a credential is spent.
 
@@ -30,6 +30,7 @@ npm run validate                                          # validate every task 
 npm run benchmark -- --mode gold                          # run reference solutions; every evaluable assertion must pass
 npm run benchmark -- --mode noop                          # run nothing; every discriminating assertion must fail
 npm run benchmark -- --rescore results                    # reproduce recorded verdicts offline
+npm run benchmark -- --mode agent --model claude-code:claude-opus-5-5 --task <id>   # real run on the saved Claude login, 3 repeats
 npm run benchmark -- --dry-run                            # plan and cost estimate, executes nothing
 npm test                                                  # vitest, offline: no provider, no network
 npm run typecheck                                         # tsc --noEmit
