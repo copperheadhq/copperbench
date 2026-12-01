@@ -39,6 +39,10 @@ const costTitle = (r: Row) => {
   return 'No passing run to divide the cost by';
 };
 const singleRun = views.some((v) => v.rows.some((r) => r.minRunsPerTask === 1));
+// Competition ranking: rows with the same score share a rank. Cost breaks ties
+// only in the row order, and a cost cannot rank a priced route above a
+// subscription one, whose cost is unknown rather than higher.
+const rankOf = (rows: Row[], i: number) => rows.findIndex((x) => x.strictPassRate === rows[i]?.strictPassRate) + 1;
 ---
 
 <section class="section" id="leaderboard">
@@ -71,7 +75,7 @@ const singleRun = views.some((v) => v.rows.some((r) => r.minRunsPerTask === 1));
             ) : (
               v.rows.map((r, rank) => (
                 <tr>
-                  <td class="rank num">{rank + 1}</td>
+                  <td class="rank num">{rankOf(v.rows, rank)}</td>
                   <td>
                     <span class="model">{r.model}</span>
                     <span class="model-route">{route(r.segment)}{r.minRunsPerTask === 1 && <span class="single" title="At least one task has a single run: a first look, not a result"> · single run</span>}</span>
