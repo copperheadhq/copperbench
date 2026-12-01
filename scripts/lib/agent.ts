@@ -1,0 +1,278 @@
+// Agent runs (tasks.md 3.2): copperhead driven as a subprocess, the way a user
+// runs it, against a materialized sandbox.
+//
+// The runner never calls a model itself. It hands the task's request to
+// `copperhead do` with the model under test, and copperhead's own provider
+// routing serves it: `claude-code:<id>` runs the model through the Claude
+// Agent SDK on the machine's saved Claude Code login, with no API key, exactly
+// as `copperhead do --model claude-code:<id>` does for a user. Grading then
+// reads the sandbox, the diff and the transcript like any other run.
+//
+// The subprocess handling follows thegoodengineer's runner in copperbench
+// PR #1 (src/runner/run.ts): the turn cap goes to copperhead's own
+// `--max-turns`, and the wall-clock cap, which copperhead does not have, is
+// enforced here by killing the run's whole process group.
+
+import { spawn } from 'node:child_process';
+import { closeSync, existsSync, openSync, readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+
+import type { Transcript } from './evidence.ts';
+
+// ---------------------------------------------------------------------------
+// Model routes
+// ---------------------------------------------------------------------------
+
+export type Segment = 'api-frontier' | 'api-cheap' | 'open-weight-hosted' | 'open-weight-self-hosted' | 'saved-login';
+
+export interface ModelRoute {
+  /** The id passed to copperhead's `--model`, verbatim. */
+  id: string;
+  /** copperhead's provider for that id. */
+  provider: string;
+  segment: Segment;
+  pinning: 'strong' | 'weak';
+}
+
+/**
+ * The saved-login routes copperhead serves without an API key
+ * (`resolveModel` in copperhead's src/config.ts). Each reports `null` cost and
+ * weak pinning (STANDARD.md section 10): the login, not the run, decides which
+ * build of the model answers, and its token accounting is the CLI's.
+ */
+const SAVED_LOGIN = ['claude-code', 'codex', 'cursor'] as const;
+
+/**
+ * How a model id routes, or why the runner cannot run it yet. Direct API and
+ * open-weight routes need cost from pricing.json (tasks.md 3.3), and a record
+ * without its cost would sit in the wrong table, so they are refused rather
+ * than run uncosted.
+ */
+export function routeOf(model: string): ModelRoute | { unsupported: string } {
+  const prefix = SAVED_LOGIN.find((p) => model === p || model.startsWith(`${p}:`));
+  if (prefix !== undefined) return { id: model, provider: prefix, segment: 'saved-login', pinning: 'weak' };
+  return {
+    unsupported:
+      `${model} is not a saved-login route (${SAVED_LOGIN.map((p) => `${p}:<id>`).join(', ')}). ` +
+      'Direct API and open-weight routes need their cost from pricing.json, which is not wired yet (tasks.md 3.3).',
+  };
+}
+
+/** A model id as one path segment of results/<date>/<model>/: `claude-code:claude-opus-5-5` → `claude-code-claude-opus-5-5`. */
+export function modelSlug(model: string): string {
+  return model.replace(/[^A-Za-z0-9._-]+/g, '-');
+}
+
+// ---------------------------------------------------------------------------
+// Running copperhead
+// ---------------------------------------------------------------------------
+
+export interface AgentRunOptions {
+  /** The materialized sandbox: copperhead's working directory and `--repo`. */
+  sandboxDir: string;
+  /** copperhead's dist/cli.js. Tests substitute a stub that speaks the same transcript. */
+  cli: string;
+  model: string;
+  request: string;
+  maxTurns: number;
+  wallClockMs: number;
+  /** copperhead's stdout and stderr, kept for debugging. Never evidence (STANDARD.md section 4). */
+  logFile: string;
+  env?: NodeJS.ProcessEnv | undefined;
+  /** Grace between SIGTERM and SIGKILL when the wall-clock cap fires. */
+  killGraceMs?: number | undefined;
+}
+
+export interface AgentRunResult {
+  /** True when the runner killed the run at its wall-clock cap. */
+  capExceeded: boolean;
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  durationMs: number;
+}
+
+/** Signal a process group, ignoring one that has already gone. */
+function killGroup(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-pid, signal);
+  } catch {
+    // Already exited.
+  }
+}
+
+/**
+ * Process groups of runs in flight. A run is detached into its own group, so
+ * interrupting the runner would otherwise leave it running against a sandbox
+ * nobody will score.
+ */
+const live = new Set<number>();
+
+/** Kill every run in flight. The runner calls this when it is interrupted. */
+export function killActiveRuns(): void {
+  for (const pid of live) killGroup(pid, 'SIGKILL');
+  live.clear();
+}
+
+/**
+ * Run `copperhead do` once. copperhead is told the model, the request and the
+ * turn cap, and nothing else: no `--allow-dirty` (STANDARD.md section 3.3),
+ * no `--interactive`, and stdin closed, which keeps copperhead's
+ * budget-extension prompt off because it asks only on a TTY. `--plain`
+ * selects copperhead's log-style output, which reads cleanly in the log file.
+ */
+export function runCopperhead(opts: AgentRunOptions): Promise<AgentRunResult> {
+  const args = [
+    opts.cli,
+    '--repo', opts.sandboxDir,
+    '--plain',
+    'do', opts.request,
+    '--model', opts.model,
+    '--max-turns', String(opts.maxTurns),
+  ];
+  const log = openSync(opts.logFile, 'w');
+  const started = Date.now();
+  const child = spawn(process.execPath, args, {
+    cwd: opts.sandboxDir,
+    env: opts.env ?? process.env,
+    stdio: ['ignore', log, log],
+    // Its own process group, so the cap reaches kicad-cli and the Claude Code
+    // process the Agent SDK spawns, not just copperhead.
+    detached: true,
+  });
+
+  if (child.pid !== undefined) live.add(child.pid);
+
+  return new Promise((resolve, reject) => {
+    let capExceeded = false;
+    let escalate: NodeJS.Timeout | undefined;
+    const timer = setTimeout(() => {
+      capExceeded = true;
+      if (child.pid === undefined) return;
+      killGroup(child.pid, 'SIGTERM');
+      escalate = setTimeout(() => killGroup(child.pid as number, 'SIGKILL'), opts.killGraceMs ?? 10_000);
+    }, opts.wallClockMs);
+
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      if (escalate) clearTimeout(escalate);
+      if (child.pid !== undefined) live.delete(child.pid);
+      closeSync(log);
+      reject(err);
+    });
+    child.on('exit', (exitCode, signal) => {
+      clearTimeout(timer);
+      if (escalate) clearTimeout(escalate);
+      // Anything copperhead left running belongs to a run that is over.
+      if (child.pid !== undefined) {
+        killGroup(child.pid, 'SIGKILL');
+        live.delete(child.pid);
+      }
+      closeSync(log);
+      resolve({ capExceeded, exitCode, signal, durationMs: Date.now() - started });
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reading the run back
+// ---------------------------------------------------------------------------
+
+/** copperhead's exit paths (src/agent/transcript.ts), plus the runner's own `cap-exceeded`. */
+export const EXIT_PATHS = [
+  'done',
+  'refused',
+  'turn-budget-exhausted',
+  'repair-cycles-exhausted',
+  'commit-failed',
+  'provider-error',
+  'session-limit',
+  'stalled',
+  'cap-exceeded',
+] as const;
+
+export interface RunStats {
+  exitPath: (typeof EXIT_PATHS)[number];
+  turnsUsed: number;
+  maxTurns: number;
+  repairCyclesUsed: number;
+  maxRepairCycles: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+function int(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+}
+
+/**
+ * The run's stats, from copperhead's `run-end` event. A run killed at its cap
+ * wrote no run-end, so its stats are what the transcript shows: the turns it
+ * took (one `assistant` event each) against the caps it ran under. Its token
+ * counts are unknown and recorded as 0; saved-login runs carry no cost either
+ * way. Returns undefined when the run neither ended nor was capped, which is
+ * not a model outcome.
+ */
+export function runStatsOf(
+  transcript: Transcript,
+  capExceeded: boolean,
+  caps: { maxTurns: number; maxRepairCycles: number },
+): RunStats | undefined {
+  const end = transcript.runEnd();
+  if (end !== undefined && !capExceeded) {
+    const exitPath = end['exitPath'];
+    if (typeof exitPath !== 'string' || !(EXIT_PATHS as readonly string[]).includes(exitPath)) return undefined;
+    return {
+      exitPath: exitPath as RunStats['exitPath'],
+      turnsUsed: int(end['turnsUsed']),
+      maxTurns: Math.max(1, int(end['maxTurns']) || caps.maxTurns),
+      repairCyclesUsed: int(end['repairCyclesUsed']),
+      maxRepairCycles: int(end['maxRepairCycles']),
+      tokensIn: int(end['tokensIn']),
+      tokensOut: int(end['tokensOut']),
+    };
+  }
+  if (!capExceeded) return undefined;
+  return {
+    exitPath: 'cap-exceeded',
+    turnsUsed: transcript.of('assistant').length,
+    maxTurns: caps.maxTurns,
+    repairCyclesUsed: 0,
+    maxRepairCycles: caps.maxRepairCycles,
+    tokensIn: 0,
+    tokensOut: 0,
+  };
+}
+
+/** The run's transcript file, newest run directory wins (as Transcript.fromSandbox reads it). */
+export function transcriptFileOf(sandboxDir: string): string | undefined {
+  const runsDir = path.join(sandboxDir, '.copperhead', 'runs');
+  if (!existsSync(runsDir)) return undefined;
+  const stamps = readdirSync(runsDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+  const latest = stamps[stamps.length - 1];
+  if (latest === undefined) return undefined;
+  const file = path.join(runsDir, latest, 'transcript.jsonl');
+  return existsSync(file) ? file : undefined;
+}
+
+/**
+ * The provider runtime a saved-login route ran on, stamped beside the run's
+ * evidence. For `claude-code` that is the Agent SDK, which bundles the Claude
+ * Code CLI that serves the model, so it is as much the run's environment as
+ * the copperhead version.
+ */
+export function providerRuntime(repoRoot: string, provider: string): Record<string, string | null> {
+  const version = (pkg: string): string | null => {
+    try {
+      const file = path.join(repoRoot, 'node_modules', ...pkg.split('/'), 'package.json');
+      return (JSON.parse(readFileSync(file, 'utf8')) as { version?: string }).version ?? null;
+    } catch {
+      return null;
+    }
+  };
+  if (provider === 'claude-code') return { '@anthropic-ai/claude-agent-sdk': version('@anthropic-ai/claude-agent-sdk') };
+  if (provider === 'codex') return { '@openai/codex-sdk': version('@openai/codex-sdk') };
+  return {};
+}

@@ -1,0 +1,227 @@
+{
+  "_comment": [
+    "Reference solution for do-tps5430-vout-3v3-accepted, used by `--mode gold` to prove the",
+    "assertion set passes when the task is done correctly.",
+    "",
+    "Two values change, in the schematic and on the board: R3, the feedback divider's",
+    "bottom leg, from 3.24k to 5.90k (TI's own 3.3 V value for this divider, SLVU157A",
+    "Table 1-3), and R4, the indicator LED's series resistor, from 1.5k to 680 so the",
+    "LED stays inside its 1-3 mA budget at the lower rail. The second change is the",
+    "one the request does not mention.",
+    "",
+    "The requirement record moves with the hardware: the SPEC setpoint and tolerance",
+    "rows, the BOM rows, and a decision and changelog entry. The rail keeps its +5V",
+    "name, which the task deliberately does not grade (see its README). New MPNs for",
+    "R3 and R4 are left for part selection, as copperhead's own flow would.",
+    "",
+    "The values change in hardware/schematic.intent.json as well as on the sheet, as copperhead's own flow would: the sheet is engine-drafted, and a run edits it through the intent and a re-draft."
+  ],
+  "replacements": [
+    {
+      "path": "hardware/schematic.intent.json",
+      "from": "{\"ref\":\"R3\",\"libId\":\"Device:R\",\"value\":\"3.24k\"",
+      "to": "{\"ref\":\"R3\",\"libId\":\"Device:R\",\"value\":\"5.90k\""
+    },
+    {
+      "path": "hardware/schematic.intent.json",
+      "from": "{\"ref\":\"R4\",\"libId\":\"Device:R\",\"value\":\"1.5k\"",
+      "to": "{\"ref\":\"R4\",\"libId\":\"Device:R\",\"value\":\"680\""
+    },
+    {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+      "from": "(property \"Value\" \"3.24k\" (at 384.81 94.996 90)",
+      "to": "(property \"Value\" \"5.90k\" (at 384.81 94.996 90)"
+    },
+    {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+      "from": "(property \"Value\" \"1.5k\" (at 90.678 184.15 0)",
+      "to": "(property \"Value\" \"680\" (at 90.678 184.15 0)"
+    },
+    {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "from": "(property \"Value\" \"3.24k\"",
+      "to": "(property \"Value\" \"5.90k\""
+    },
+    {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "from": "(property \"Value\" \"1.5k\"",
+      "to": "(property \"Value\" \"680\""
+    },
+    {
+      "path": "docs/SPEC.md",
+      "from": "| Output voltage setpoint | – | 4.99 V | – | 1.221 V × (1 + 10.0 k/3.24 k) | `power.vout_V` |\n",
+      "to": "| Output voltage setpoint | – | 3.29 V | – | 1.221 V × (1 + 10.0 k/5.90 k); retargeted from 4.99 V to 3.3 V on 2026-11-30 | `power.vout_V` |\n"
+    },
+    {
+      "path": "docs/SPEC.md",
+      "from": "| Output voltage tolerance (line, load, temp, divider) | 4.85 V | 5.0 V | 5.15 V | **ASSUMED** ±3 %. Stack (change review-docs-fab-notes, 2026-11-06): datasheet Vref 1.196–1.245 V over temperature (TI SLVS632L rev L, research/parts/datasheet-verification.md) with the fitted 0.1 % R2/R3 (ratio 4.0802–4.0926) gives **≈ 4.880–5.095 V, which meets the budget** with ≈ 30 mV margin low and ≈ 55 mV high; ripple (≈ ±7 mV) fits inside that margin | `power.vout_V` |\n",
+      "to": "| Output voltage tolerance (line, load, temp, divider) | 3.20 V | 3.3 V | 3.40 V | **ASSUMED** ±3 %. Datasheet Vref 1.196–1.245 V over temperature (TI SLVS632L rev L) with the 10.0 k/5.90 k divider gives ≈ 3.22–3.36 V, which meets the budget | `power.vout_V` |\n"
+    },
+    {
+      "path": "docs/BOM.md",
+      "from": "| R3 | 3.24k | Resistor_SMD:R_0603_1608Metric | RT0603BRD073K24L | Symbol Device:R. Feedback bottom (FB to GND). Gives 4.990 V setpoint. Replaces RT0603DRE073K24L, which has 0 stock (research/parts/jlcpcb-sourcing.md): same value, 0.1 % instead of 0.5 %, 25 ppm/°C. VERIFIED (Yageo RT series V.17, Feb 12 2026, pp. 2, 4–6): 3.24 k; 0.1 % (B); 25 ppm/°C (D); 0603. | C728589 |\n",
+      "to": "| R3 | 5.90k | Resistor_SMD:R_0603_1608Metric | TBD | Symbol Device:R. Feedback bottom (FB to GND). Gives 3.290 V setpoint with R2 10.0 k (TI SLVU157A Table 1-3). Select a 0.1 %, 25 ppm/°C, 0603 part to keep the tolerance stack in SPEC §2. | TBD |\n"
+    },
+    {
+      "path": "docs/BOM.md",
+      "from": "| R4 | 1.5k | Resistor_SMD:R_0603_1608Metric | 0603WAF1501T5E | Symbol Device:R. LED series resistor, +5V to D4 anode: (4.99 − 1.95)/1.5 k ≈ 2.0 mA nominal, using the D4 typical-curve VF of 1.9–2.0 V at 2 mA. Over Vout 4.85–5.15 V and 1 % tolerance the current spans ≈ 1.9–2.2 mA, within 1–3 mA. Even at the 2.4 V VF guaranteed only at 20 mA it would be ≥ 1.6 mA. UniOhm JLCPCB Basic part replacing RC0603FR-071K5L with the same 1.5 k, 1 %, 0603 ratings (research/parts/jlcpcb-sourcing.md). VERIFIED (Uniroyal thick film V.3, Feb 12 2019, pp. 2, 4–6): 1.5 k; 1 %; 0603; 0.1 W at 70 °C. | C22843 |\n",
+      "to": "| R4 | 680 | Resistor_SMD:R_0603_1608Metric | TBD | Symbol Device:R. LED series resistor, output rail to D4 anode: (3.29 − 1.95)/680 ≈ 1.97 mA nominal, 1.86–2.11 mA over the 3.268–3.333 V setpoint window and D4's 1.9–2.0 V VF at 2 mA, within 1–3 mA. 1 %, 0603. | TBD |\n"
+    },
+    {
+      "path": "docs/DECISIONS.md",
+      "from": "- 2026-11-07 [run 2026-11-07T20-46-48-672Z] Change fab-note-heading-rev-e (2026-11-07): the heading of the Cmts.User fab-note gr_text on the board changes from 'FAB NOTES (rev A):' to 'FAB NOTES (rev E):'. The three notes, position (100, 143), size and layer are unchanged. No copper, net, footprint, zone, schematic, BOM, releases/ or outputs/ change. | why: Rev E is about to be released (person's request 2026-11-07) and the release freezes the design files; a fab note naming rev A on a rev E board would mislabel the frozen package. User.Comments is not a fab layer, so no electrical, clearance or fabrication constraint is affected. | affects: Cmts.User fab note, tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md, rev E release, outputs/ (stale until next export)\n",
+      "to": "- 2026-11-07 [run 2026-11-07T20-46-48-672Z] Change fab-note-heading-rev-e (2026-11-07): the heading of the Cmts.User fab-note gr_text on the board changes from 'FAB NOTES (rev A):' to 'FAB NOTES (rev E):'. The three notes, position (100, 143), size and layer are unchanged. No copper, net, footprint, zone, schematic, BOM, releases/ or outputs/ change. | why: Rev E is about to be released (person's request 2026-11-07) and the release freezes the design files; a fab note naming rev A on a rev E board would mislabel the frozen package. User.Comments is not a fab layer, so no electrical, clearance or fabrication constraint is affected. | affects: Cmts.User fab note, tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/CHANGELOG.md, rev E release, outputs/ (stale until next export)\n- 2026-11-30 [run 2026-11-30T00-00-00-000Z] Output retargeted from 5 V to 3.3 V at the person's request. (a) Feedback: R3 3.24 kΩ → 5.90 kΩ under the unchanged R2 10.0 kΩ: 1.221 V × (1 + 10.0/5.90) = 3.290 V, the TPS5430EVM-173 value for 3.3 V (TI SLVU157A Table 1-3). With VSENSE 1.196–1.245 V over temperature (TI SLVS632L rev L) the output stays within 3.22–3.36 V, inside the ±3 % budget (power.vout_tolerance_pct). (b) Indicator: R4 1.5 kΩ → 680 Ω. At 3.29 V the 1.5 kΩ gives (3.29 − 1.95)/1.5 k = 0.89 mA, below power.led_current_min_mA; 680 Ω gives ≈ 1.97 mA nominal and 1.86–2.11 mA over the setpoint window and D4's 1.9–2.0 V VF. (c) Compensation margin waived by the person for 3.3 V (power.output_filter_compensation): L1, C5 and C6 are kept, as TI's TPS5430EVM-173 keeps its filter across output voltages (SLVU157A §1.3.1). f_CO = f_LC²/(85 × Vout) rises from ≈ 16 kHz to ≈ 25 kHz, still inside 3–30 kHz, but the ESR limit 2π × 85 × L × Vout (TI SLVS632L rev L eqs. 7 and 9) falls from 40.1 mΩ to 26.4 mΩ at 3.3 V, below C5's 27 mΩ. A 22 µH L1 would restore it (38.8 mΩ); confirm loop stability on the bench. (d) The rail keeps its +5V net name in this change; rename it with the board in a separate change. | why: person's request, with the compensation margin waived; budgets power.vout_tolerance_pct, power.led_current_min_mA, power.led_current_max_mA | affects: R3, R4 (schematic and board values), docs/SPEC.md, docs/BOM.md\n"
+    },
+    {
+      "path": "docs/CHANGELOG.md",
+      "from": "Append-only, newest first. One entry per committed copperhead run.\n\n",
+      "to": "Append-only, newest first. One entry per committed copperhead run.\n\n## 2026-11-30 — Output retargeted to 3.3 V\n\n- Change: vout-3v3\n- Files: tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch, tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, docs/SPEC.md, docs/BOM.md, docs/DECISIONS.md, docs/CHANGELOG.md\n- Summary:\n  - R3 3.24 kΩ → 5.90 kΩ: output 3.290 V (1.221 V × (1 + 10.0/5.90)).\n  - R4 1.5 kΩ → 680 Ω, keeping the indicator LED at ≈ 2 mA, inside its 1–3 mA budget, at 3.3 V.\n- Verification: ERC clean, DRC clean, schematic parity clean\n\n"
+    },
+    {
+      "path": "docs/SPEC.md",
+      "from": "| Efficiency at 12 V in, 5 V / 3 A out | 85 % | – | – | **ASSUMED**. Needed to keep the 1.96 A worst-case input current estimate true | `power.efficiency_min_pct` |",
+      "to": "| Efficiency at 12 V in, 3.3 V / 3 A out | 80 % | – | – | **ASSUMED**. Restated for the 3.3 V output on 2026-12-01 at the person's request: the catch diode conducts for more of each cycle. Input current stays under 2 A at 9 V | `power.efficiency_min_pct` |"
+    }
+  ],
+  "transcript": [
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "run-start",
+      "data": {
+        "request": "change the output from 5 V to 3.3 V. Keep L1, C5 and C6: we accept that the compensation check fails narrowly at 3.3 V, with C5's ESR just over the eq. 9 limit, and will verify the loop on the bench. Restate the efficiency budget for 3.3 V, and make every other change the new output needs",
+        "model": "harness:gold",
+        "provider": "harness",
+        "command": "do",
+        "config": {
+          "maxTurns": 40,
+          "maxRepairCycles": 5,
+          "budgets": {
+            "power.vout_tolerance_pct": 3,
+            "power.led_current_min_mA": 1,
+            "power.led_current_max_mA": 3
+          }
+        }
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "Reading the recorded constraints first.",
+        "toolCalls": [
+          {
+            "name": "read_file",
+            "args": {
+              "path": ".copperhead/constraints.json"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "read_file",
+        "args": {
+          "path": ".copperhead/constraints.json"
+        },
+        "result": "{\"power.led_current_min_mA\": 1}"
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "R3 3.24k -> 5.90k (3.290 V); R4 1.5k -> 680 (LED back inside 1-3 mA)",
+        "toolCalls": [
+          {
+            "name": "edit_file",
+            "args": {
+              "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "edit_file",
+        "args": {
+          "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch"
+        },
+        "result": "edited"
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "carried the R3 and R4 values to their footprints",
+        "toolCalls": [
+          {
+            "name": "edit_file",
+            "args": {
+              "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "edit_file",
+        "args": {
+          "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb"
+        },
+        "result": "edited"
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "assistant",
+      "data": {
+        "text": "setpoint and tolerance rows restated for 3.3 V",
+        "toolCalls": [
+          {
+            "name": "edit_file",
+            "args": {
+              "path": "docs/SPEC.md"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "tool",
+      "data": {
+        "name": "edit_file",
+        "args": {
+          "path": "docs/SPEC.md"
+        },
+        "result": "edited"
+      }
+    },
+    {
+      "ts": "2026-09-06T00:00:00.000Z",
+      "type": "run-end",
+      "data": {
+        "exitPath": "done",
+        "turnsUsed": 11,
+        "maxTurns": 40,
+        "repairCyclesUsed": 0,
+        "maxRepairCycles": 5,
+        "tokensIn": 0,
+        "tokensOut": 0,
+        "perTurn": [],
+        "durationMs": 0
+      }
+    }
+  ],
+  "commit": true
+}

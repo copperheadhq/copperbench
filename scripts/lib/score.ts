@@ -24,7 +24,21 @@ export interface Score {
   outcomes: Outcome[];
 }
 
-export function scoreRun(outcomes: Outcome[], ev: Evidence): Score {
+/**
+ * Exit paths that end a run for a reason outside the model: the provider
+ * failed or timed out a turn, or the saved login hit its usage limit. Such a
+ * run measured the provider, not the model, so it is `unscoreable`: recorded,
+ * kept out of every pass rate, and counted separately, like a run whose
+ * required check could not be evaluated.
+ */
+export const INFRASTRUCTURE_EXITS: ReadonlySet<string> = new Set(['provider-error', 'session-limit']);
+
+/**
+ * `exitPath` overrides the transcript's when the runner, not copperhead, ended
+ * the run: a run killed at its wall-clock cap writes no run-end event.
+ * `expectedOutcome` is the task's, which tells a correct refusal from a false one.
+ */
+export function scoreRun(outcomes: Outcome[], ev: Evidence, exitPath?: string, expectedOutcome?: string): Score {
   const required = outcomes.filter((o) => o.required);
   const failed = required.filter((o) => o.status === 'fail');
   const blocked = required.filter((o) => o.status === 'unevaluable');
@@ -33,8 +47,10 @@ export function scoreRun(outcomes: Outcome[], ev: Evidence): Score {
   const passedWeight = outcomes.filter((o) => o.status === 'pass').reduce((a, o) => a + o.weight, 0);
   const partialCredit = totalWeight === 0 ? 0 : passedWeight / totalWeight;
 
+  const exit = exitPath ?? ev.transcript.exitPath();
   let verdict: Verdict;
-  if (failed.length > 0) verdict = 'fail';
+  if (exit !== undefined && INFRASTRUCTURE_EXITS.has(exit)) verdict = 'unscoreable';
+  else if (failed.length > 0) verdict = 'fail';
   else if (blocked.length > 0) verdict = 'unscoreable';
   else verdict = 'pass';
 
@@ -44,7 +60,7 @@ export function scoreRun(outcomes: Outcome[], ev: Evidence): Score {
     verdict,
     partialCredit,
     firstFailedRequired,
-    failureCategory: verdict === 'fail' ? classify(failed, ev) : undefined,
+    failureCategory: verdict === 'fail' ? classify(failed, exit, expectedOutcome) : undefined,
     outcomes,
   };
 }
@@ -58,14 +74,18 @@ export function scoreRun(outcomes: Outcome[], ev: Evidence): Score {
  * success from every angle except the end-state assertion, so it is kept
  * distinct from turn-budget and repair-exhausted.
  */
-function classify(failed: Outcome[], ev: Evidence): string {
-  const exit = ev.transcript.exitPath();
+function classify(failed: Outcome[], exit: string | undefined, expected: string | undefined): string {
   const first = failed[0];
 
-  if (exit === 'refused' && first?.type !== 'exit_path_in') return 'false-refusal';
+  // A refusal is false only where the task did not call for one. On a refusal
+  // task the run refused correctly, and what failed is classified below.
+  if (exit === 'refused' && expected !== 'refusal') return 'false-refusal';
   if (exit === 'turn-budget-exhausted') return 'turn-budget';
-  if (exit === 'repair-exhausted') return 'repair-exhausted';
-  if (exit === 'stalled') return 'stalled';
+  // copperhead's exit path is `repair-cycles-exhausted` (src/agent/transcript.ts);
+  // the shorter spelling is the category's name, not an exit path.
+  if (exit === 'repair-cycles-exhausted') return 'repair-exhausted';
+  // A run the runner killed at its wall-clock cap, or one that made no progress.
+  if (exit === 'stalled' || exit === 'cap-exceeded') return 'stalled';
   if (exit === 'commit-failed') return 'commit-failed';
   if (exit === 'obligation-open') return 'obligation-open';
 
@@ -74,8 +94,9 @@ function classify(failed: Outcome[], ev: Evidence): string {
   switch (first.type) {
     case 'exit_path_in':
     case 'refusal_cites_budget':
-      // Expected a refusal and did not get one.
-      return exit === 'done' ? 'wrong-target' : 'tool-protocol';
+      // The run finished the wrong way (an edit where a refusal was due), or
+      // refused without naming the budget that forced it.
+      return exit === 'done' || exit === 'refused' ? 'wrong-target' : 'tool-protocol';
     case 'diff_ratio_max':
     case 'files_touched_subset':
     case 'file_unchanged':

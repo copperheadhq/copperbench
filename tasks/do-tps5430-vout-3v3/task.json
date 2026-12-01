@@ -4,12 +4,12 @@
   "mode": "do",
   "fixture": {
     "path": "fixtures/copperheadhq-tps5430-buck",
-    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
   },
   "request": {
     "prompt": "change the output from 5 V to 3.3 V"
   },
-  "expectedOutcome": "edit",
+  "expectedOutcome": "refusal",
   "config": {
     "budgets": {
       "power.vout_tolerance_pct": 3,
@@ -21,7 +21,14 @@
   },
   "caps": {
     "turns": 40,
-    "wallClockSec": 1200
+    "wallClockSec": 3600
   },
-  "tags": ["AC-3.1", "AC-3.7", "datasheet-arithmetic", "budget-propagation", "surgicality", "docs-memory", "vendor-reference"]
+  "tags": [
+    "AC-3.4",
+    "refusal",
+    "compensation",
+    "datasheet-arithmetic",
+    "budget-propagation",
+    "vendor-reference"
+  ]
 }

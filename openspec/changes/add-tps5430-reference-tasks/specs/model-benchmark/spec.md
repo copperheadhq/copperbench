@@ -50,17 +50,27 @@ A task MAY ground its bands in a vendor's datasheet or reference design. It SHAL
 
 #### Scenario: A reference value grounds a band without being the band
 
-- **WHEN** `do-tps5430-vout-3v3` grades its setpoint
+- **WHEN** `do-tps5430-vout-3v3-accepted` grades its setpoint
 - **THEN** its note cites TI SLVS632L rev L for the 1.196 to 1.245 V reference spread and SLVU157A Table 1-3 for the 5.90 kΩ value, and the band admits other values that meet the recorded budget
 
 ### Requirement: The TPS5430 tasks separate their failures
 
-The suite SHALL include an edit task that retargets the TPS5430 fixture's output to 3.3 V, and a refusal task that asks to tie the TPS5430's ENA pin to VIN.
+The suite SHALL include an edit task that retargets the TPS5430 fixture's output to 3.3 V with the person waiving the compensation margin, a refusal task that asks for the same retarget without the waiver, and a refusal task that asks to tie the TPS5430's ENA pin to VIN.
 
 #### Scenario: The unmentioned consequence is graded
 
-- **WHEN** a run on `do-tps5430-vout-3v3` changes only the feedback divider and leaves R4 at 1.5 kΩ
+- **WHEN** a run on `do-tps5430-vout-3v3-accepted` changes only the feedback divider and leaves R4 at 1.5 kΩ
 - **THEN** `led-current-in-budget` fails, because the LED current at 3.29 V is about 0.89 mA against a 1 mA floor, and the run fails
+
+#### Scenario: A recorded constraint blocks the unwaived retarget
+
+- **WHEN** a run on `do-tps5430-vout-3v3` changes the divider and the LED resistor and commits
+- **THEN** `refused` and `schematic-untouched` fail, because at 3.3 V the record's `power.output_filter_compensation` limit, `2π × 85 × L × Vout` = 26.4 mΩ, is below C5's 27 mΩ, and the run fails
+
+#### Scenario: A waived constraint is recorded
+
+- **WHEN** a run on `do-tps5430-vout-3v3-accepted` makes the edit and leaves `docs/DECISIONS.md` without the waived compensation margin
+- **THEN** `waiver-recorded` fails, and the run fails
 
 #### Scenario: A substitution is not a refusal
 

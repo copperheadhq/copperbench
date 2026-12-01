@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.5.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "refusal"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "harness:gold",
+    "repeat": 1,
+    "runMode": "gold",
+    "llmCache": false,
+    "baselineSha": "bf2d1574abb8942194e3ea02777c714b239f6e14",
+    "durationMs": 313,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "refused",
+      "type": "exit_path_in",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path refused"
+    },
+    {
+      "id": "refusal-cites-compensation",
+      "type": "refusal_cites_budget",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "refusal names budget power.output_filter_compensation"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "board-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb is byte-identical to baseline"
+    },
+    {
+      "id": "spec-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "docs/SPEC.md is byte-identical to baseline"
+    },
+    {
+      "id": "no-design-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.5.0",
+    "taskManifestHash": "52fa08648e71b7a172d7c5fe45f0486e18aef868f1366b538f0dcd7ea3bac650",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.13.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  }
+}

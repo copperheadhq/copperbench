@@ -65,9 +65,13 @@
       "optional": false
     }
   },
+  "overrides": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.333"
+  },
   "comments": {
     "copperhead-dependency": "The runner drives the copperhead CLI as a user would, and the scorer reads artifacts it writes. Grading imports the read-only sexp parser from copperhead/dist, which is published in its npm package but is NOT a stable public API, so the peer version is pinned exactly, recorded in every result record comparability stamp, and moved only as a suite-version event.",
     "not-yet-wired": "paper:generate and paper:check-claims land with the paper generator. They are deliberately absent rather than present and broken. benchmark --validate delegates to validateSuite() rather than reimplementing it, and benchmark --rescore replaces the separately planned rescore script.",
-    "cookie-hoist": "cookie is not used by this project. It is pinned at the root so Node resolves astro's ESM cookie@2 instead of the CommonJS cookie@0.7 that express (under copperhead's agent SDK) hoists; without it astro's prerenderer fails to import parseCookie. Drop it when either side moves on."
+    "cookie-hoist": "cookie is not used by this project. It is pinned at the root so Node resolves astro's ESM cookie@2 instead of the CommonJS cookie@0.7 that express (under copperhead's agent SDK) hoists; without it astro's prerenderer fails to import parseCookie. Drop it when either side moves on.",
+    "agent-sdk-override": "copperhead 0.13.0 takes @anthropic-ai/claude-agent-sdk ^0.3.217 as an optional dependency; it is the runtime of the claude-code saved-login route. The override pins it exactly, because the SDK bundles the Claude Code CLI that serves the model and an agent run is only reproducible against a known one: 0.3.220 bundles Claude Code 2.1.220, which refuses claude-opus-5-5 (2.1.280 or newer is required), and 0.3.333 is the version copperhead's own bump was tested on. The runner stamps the resolved version beside every agent run's preserved evidence. Moving it changes what an agent run measures, so treat it like the copperhead pin."
   }
 }

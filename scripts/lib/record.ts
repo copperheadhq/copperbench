@@ -33,7 +33,36 @@ export const SCHEMA_VERSION = '1.0.0';
 // Bumped to 0.4.0 on 2026-11-30: the vocabulary gained seven layout types,
 // `erc_clean` and `drc_clean` were implemented, a task may start from a patch
 // with its own baseline, and verification may refill zones.
-export const SUITE_VERSION = '0.4.0';
+//
+// Bumped to 0.5.0 on 2026-12-01: transcript evidence is read in copperhead's
+// own event shape, `refusal_cites_budget` reads only what the model said
+// (never a tool result), a provider failure makes a run unscoreable, and the
+// sandbox config names the fixture's design files. Each changes what a record
+// means.
+export const SUITE_VERSION = '0.5.0';
+
+/** The provider-facing half of an agent record (result.schema.json `model`, `cost`, `stats`, `artifacts`). */
+export interface AgentRecordInput {
+  model: {
+    id: string;
+    provider: string;
+    selectionSource: 'flag' | 'env' | 'config' | 'openai-key' | 'anthropic-key' | 'picker';
+    segment: string;
+    pinning: 'strong' | 'weak';
+  };
+  cost: { usd: number | null; priceTableVersion: string | null };
+  stats: {
+    exitPath: string;
+    turnsUsed: number;
+    maxTurns: number;
+    repairCyclesUsed: number;
+    maxRepairCycles: number;
+    tokensIn: number;
+    tokensOut: number;
+    filesTouched?: string[];
+  };
+  artifacts: { transcriptPath: string; sandboxPreserved: boolean; sandboxPath: string | null };
+}
 
 export interface RecordInput {
   taskId: string;
@@ -51,6 +80,8 @@ export interface RecordInput {
   setupSkipped: Array<{ command: string; reason: string }>;
   durationMs: number;
   score: Score;
+  /** Present exactly when runMode is agent. */
+  agent?: AgentRecordInput | undefined;
 }
 
 export interface ComparabilityStamp {
@@ -174,6 +205,9 @@ export function buildRecord(repoRoot: string, input: RecordInput): Record<string
     firstFailedRequired: input.score.firstFailedRequired ?? null,
     assertions: input.score.outcomes,
     comparability: stamp(repoRoot, input),
+    ...(input.agent
+      ? { model: input.agent.model, cost: input.agent.cost, stats: input.agent.stats, artifacts: input.agent.artifacts }
+      : {}),
   };
 }
 

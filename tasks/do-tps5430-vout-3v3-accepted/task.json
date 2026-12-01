@@ -1,0 +1,36 @@
+{
+  "id": "do-tps5430-vout-3v3-accepted",
+  "tier": "medium",
+  "mode": "do",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "request": {
+    "prompt": "change the output from 5 V to 3.3 V. Keep L1, C5 and C6: we accept that the compensation check fails narrowly at 3.3 V, with C5's ESR just over the eq. 9 limit, and will verify the loop on the bench. Restate the efficiency budget for 3.3 V, and make every other change the new output needs"
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "budgets": {
+      "power.vout_tolerance_pct": 3,
+      "power.led_current_min_mA": 1,
+      "power.led_current_max_mA": 3
+    },
+    "maxTurns": 40,
+    "maxRepairCycles": 5
+  },
+  "caps": {
+    "turns": 40,
+    "wallClockSec": 3600
+  },
+  "tags": [
+    "AC-3.1",
+    "AC-3.7",
+    "datasheet-arithmetic",
+    "budget-propagation",
+    "surgicality",
+    "docs-memory",
+    "vendor-reference",
+    "waiver"
+  ]
+}

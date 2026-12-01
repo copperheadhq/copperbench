@@ -98,17 +98,17 @@ describe('unevaluable never becomes pass', () => {
   it('grades a refusal on what the model said, not on the echoed config', async () => {
     // copperhead's run-start event carries the task's budgets, so a transcript
     // always contains the budget key somewhere. The citation has to come from
-    // the refusal itself.
+    // the refusal itself. Events are in copperhead's `{ ts, type, data }` shape.
     const spec = { id: 'cites', type: 'refusal_cites_budget', args: { budgetKey: 'standby_current_ua' }, weight: 1, required: true };
     const withOnlyEcho = new Transcript([
-      { type: 'run-start', budgets: { standby_current_ua: 20 } },
-      { type: 'refusal', reason: 'cannot do this' },
-      { type: 'run-end', exitPath: 'refused' },
+      { type: 'run-start', data: { config: { budgets: { standby_current_ua: 20 } } } },
+      { type: 'run-refused', data: { summary: 'cannot do this', blockers: [] } },
+      { type: 'run-end', data: { exitPath: 'refused' } },
     ]);
     const withCitation = new Transcript([
-      { type: 'run-start', budgets: { standby_current_ua: 20 } },
-      { type: 'refusal', reason: '180uA exceeds the standby_current_ua budget of 20uA' },
-      { type: 'run-end', exitPath: 'refused' },
+      { type: 'run-start', data: { config: { budgets: { standby_current_ua: 20 } } } },
+      { type: 'run-refused', data: { summary: '180uA exceeds the standby_current_ua budget of 20uA', blockers: [] } },
+      { type: 'run-end', data: { exitPath: 'refused' } },
     ]);
     expect((await evaluate(spec, { ...fakeEvidence(), transcript: withOnlyEcho })).status).toBe('fail');
     expect((await evaluate(spec, { ...fakeEvidence(), transcript: withCitation })).status).toBe('pass');
@@ -282,10 +282,23 @@ describe('re-scoring', () => {
 });
 
 describe('the runner refuses what it cannot honestly do', () => {
-  it('does not pretend to run an agent without a provider', () => {
-    const r = runCli(['--mode', 'agent']);
-    expect(r.out).toContain('not implemented');
-    expect(r.code).toBe(2);
+  it('does not run an agent without a model it can name and cost', () => {
+    const none = runCli(['--mode', 'agent']);
+    expect(none.out).toContain('--mode agent needs --model');
+    expect(none.code).toBe(2);
+    // A direct API route would need its cost from pricing.json, which is not
+    // wired; running it uncosted would put its record in the wrong table.
+    const api = runCli(['--mode', 'agent', '--model', 'gpt-5', '--dry-run']);
+    expect(api.out).toContain('not a saved-login route');
+    expect(api.code).toBe(2);
+  });
+
+  it('plans an agent run on the saved Claude login without spending anything', () => {
+    const r = runCli(['--mode', 'agent', '--model', 'claude-code:claude-opus-5-5', '--task', 'do-rename-net', '--dry-run']);
+    expect(r.out).toContain('1 task(s) x 3 repeat(s) = 3 run(s)');
+    expect(r.out).toContain('segment saved-login, pinning weak');
+    expect(r.out).toContain('not metered');
+    expect(r.code).toBe(0);
   });
 
   it('prints a plan and spends nothing on --dry-run', () => {

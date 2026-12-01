@@ -163,7 +163,7 @@ A test reads the starting state as text and fails if any unplaced footprint's or
 
 - copperhead 0.13.0 has no routing tool, so a model routes by inserting `(segment …)` forms through `edit_file`, and has to work out pad coordinates itself.
 - Pass rates are expected to be low. The task is the baseline a future routing capability would be measured against, and its README says so rather than letting a reader take a zero as a verdict on routing in general.
-- Caps are raised for both tasks: 80 turns, 2,400 s, calibrated against the harness.
+- Caps are raised for both tasks: 80 turns, 2,400 s, calibrated against the harness. Suite 0.5.0 raised the wall clock to 7,200 s once a real model had run: `claude-code:claude-opus-5-5` takes about three minutes a turn on this fixture (`add-model-benchmark-suite` design D24).
 
 **L14: `suiteVersion` 0.4.0.** The vocabulary, the setup mechanism and the verification mode each change what a record means.
 

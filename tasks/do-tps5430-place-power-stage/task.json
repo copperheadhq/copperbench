@@ -4,7 +4,7 @@
   "mode": "do",
   "fixture": {
     "path": "fixtures/copperheadhq-tps5430-buck",
-    "sha256": "22d84d9be368f2e0f42176329f39e13239e0808eb8cc4a91453908497a356407"
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
   },
   "request": {
     "prompt": "The buck converter's power stage is sitting below the board, unplaced: U1, C1 to C6, D3, L1, R2 and R3. Place it on the board following the TPS5430 datasheet's layout guidelines, and leave the routing for later."
@@ -22,7 +22,7 @@
   },
   "caps": {
     "turns": 80,
-    "wallClockSec": 2400
+    "wallClockSec": 7200
   },
   "tags": [
     "placement",
