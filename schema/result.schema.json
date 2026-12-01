@@ -180,7 +180,8 @@
             "false-refusal",
             "stalled",
             "commit-failed",
-            "wrong-target"
+            "wrong-target",
+            "context-exhausted"
           ]
         }
       ]

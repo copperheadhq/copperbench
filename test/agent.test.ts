@@ -216,6 +216,31 @@ describe('scoring an agent run', () => {
     }
   });
 
+  it('counts a turn the provider refused for outgrowing the context window as a fail, not unscoreable (D30)', () => {
+    const failedWith = (reason: string) =>
+      fakeEvidence(new Transcript([normalizeEvent({ ts: 't', type: 'run-failed', data: { reason, exitPath: 'provider-error' } })]));
+    // The Azure shape gpt-5.4-mini hit at 100 turns.
+    const overflow = scoreRun(
+      failing,
+      failedWith('provider error: 400 Input tokens exceed the configured limit of 272000 tokens. Your messages resulted in 277940 tokens.'),
+      'provider-error',
+    );
+    expect(overflow).toMatchObject({ verdict: 'fail', failureCategory: 'context-exhausted' });
+    // Every route the runner supports words it differently.
+    for (const reason of [
+      "provider error: 400 This model's maximum context length is 128000 tokens.",
+      'provider error: 400 prompt is too long: 1048612 tokens > 1000000 maximum',
+      'provider error: 400 input length and `max_tokens` exceed context limit: 990000 + 64000 > 1000000',
+      'provider error: 400 The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).',
+    ]) {
+      expect(scoreRun(failing, failedWith(reason), 'provider-error'), reason).toMatchObject({ verdict: 'fail', failureCategory: 'context-exhausted' });
+    }
+    // Any other provider failure is still the provider's.
+    for (const reason of ['provider error: 429 rate limited', "provider error: Cannot read properties of undefined (reading 'tool_calls')"]) {
+      expect(scoreRun(failing, failedWith(reason), 'provider-error')).toMatchObject({ verdict: 'unscoreable', failureCategory: undefined });
+    }
+  });
+
   it("classifies copperhead's exit paths by their real names", () => {
     const wrong: Outcome[] = [{ id: 'x', type: 'net_present', status: 'fail', weight: 1, required: true, detail: '' }];
     expect(scoreRun(wrong, fakeEvidence(new Transcript([])), 'repair-cycles-exhausted').failureCategory).toBe('repair-exhausted');
