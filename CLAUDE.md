@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-copperbench: a benchmark measuring language models on verified KiCad hardware edits, run inside [copperhead](https://github.com/chouhanindustries/copperhead) (a separate repo). This repo holds the standard, fixtures, tasks, scorer, results, and paper — not the agent.
+copperbench: a benchmark measuring language models on verified KiCad hardware edits, run inside [copperhead](https://github.com/copperheadhq/copperhead) (a separate repo). This repo holds the standard, fixtures, tasks, scorer, results, and paper — not the agent.
 
 [STANDARD.md](STANDARD.md) is normative. It defines the task format, the assertion vocabulary, scoring, and comparability. Read it before changing anything under [tasks/](tasks/), [schema/](schema/), or [fixtures/](fixtures/); most design questions are already answered there or in [openspec/changes/add-model-benchmark-suite/design.md](openspec/changes/add-model-benchmark-suite/design.md) as numbered decisions (D1–D22), which is the place to look for *why* rather than *what*.
 
