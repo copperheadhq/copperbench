@@ -54,10 +54,11 @@ const TIER_BLURB: Record<Tier, string> = {
           divided by its passes.
         </p>
         <p class="section-lead">
-          A run is <b>unscoreable</b> when it measured something other than the model: a required assertion couldn't be evaluated (ERC with
-          no <code>kicad-cli</code> installed), or the provider ended the run (an API error or a usage limit). Unscoreable runs are kept,
-          shown after a plus sign in the Passed column, and left out of every rate. One API error is the model's own limit and counts as a
-          failure: a turn refused because the conversation outgrew the model's context window.
+          A run is <b>unscoreable</b> when its outcome reflects the environment rather than the model. This happens when a required
+          assertion couldn't be evaluated (ERC with no <code>kicad-cli</code> installed, for example) or when the provider ended the run
+          with an API error or a usage limit. Unscoreable runs are kept, shown after a plus sign in the Passed column, and excluded from
+          every rate. Context-window overflow is the one exception. If a turn is refused because the conversation exceeded the model's
+          context window, the run counts as a failure, because the limit belongs to the model.
         </p>
         <p class="section-lead">
           A record is compared with others only when its suite version, task manifest hash, fixture hash and <code>kicad-cli</code> major
@@ -99,7 +100,7 @@ const TIER_BLURB: Record<Tier, string> = {
           ))}
           <div class="card">
             <div class="card-header"><h4>Variants</h4><span class="card-count num">{plural(variants, 'task')}</span></div>
-            <p>The same task on a deterministically altered copy of its fixture. A model that does much better on the original than on the variant has probably seen the original before.</p>
+            <p>The same task on a deterministically altered copy of its fixture. A model that scores much higher on the original than on the variant may have seen the original during training.</p>
             <a href={to(at, 'standard#111-memorization-variants')}>Memorization variants <Icon name="arrow" /></a>
           </div>
         </div>

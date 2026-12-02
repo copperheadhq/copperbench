@@ -1,18 +1,20 @@
 \section{Reproducibility}
 \label{sec:repro}
 
-We distinguish two claims, because they are not equally strong and conflating them is the usual way agentic results become unfalsifiable.
+We distinguish two claims, because they are not equally strong and agentic results are often reported without separating them.
 
 \paragraph{Re-scoring, which we claim fully.} Given the released records, anyone can recompute every assertion outcome, every verdict, and every table in this paper, with no provider credential and no network access:
 
 \begin{verbatim}
-git clone https://github.com/chouhanindustries/copperbench
+git clone https://github.com/copperheadhq/copperbench
 cd copperbench && npm install
 npm run benchmark -- --rescore results/<snapshot>
 npm run paper
 \end{verbatim}
 
 Identical assertion outcomes and a byte-identical regenerated set of tables is the reproduction claim. It holds because grading reads only files the runs already wrote, and involves no model.
+
+One limitation applies in this revision. Harness records (the no-op and reference-solution runs) re-score from the repository alone. An agent record reads its end state and diff from the run's sandbox, which currently stays on the machine that produced it, so a third party can re-score agent runs only once those sandboxes are released with the records.
 
 \paragraph{Re-running, which we claim weakly.} Executing the suite again requires credentials, costs money, and will not reproduce these numbers exactly. The models are non-deterministic, and the weights behind a model identifier may have changed. A re-run is evidence about the models as they are at the time of the re-run, which is a different and also useful thing.
 

@@ -22,11 +22,11 @@ The two lib tables are copied even though both are empty (`(version 7)` and noth
 | Glasgow revD0 | 11 | 26 | 1 | 0 | 0 |
 | **Jetson Orin baseboard** | 10 | **0** | 6 | 0 | **0** |
 
-Glasgow's 26 ERC errors (24 `power_pin_not_driven`, 2 `pin_to_pin`) are not a library-resolution artifact. The obvious hypothesis was that they came from the bare checkout, so the experiment was run: revD0 was re-measured with `Glasgow.kicad_sym` and `Glasgow.pretty` vendored alongside it and project-local lib tables pointing at them. The result was byte-identical — same 26 errors, same 741 warnings. Those errors are genuine design state that upstream tolerates.
+Glasgow's 26 ERC errors (24 `power_pin_not_driven`, 2 `pin_to_pin`) are not a library-resolution artifact. The obvious hypothesis was that they came from the bare checkout, so the experiment was run: revD0 was re-measured with `Glasgow.kicad_sym` and `Glasgow.pretty` vendored alongside it and project-local lib tables pointing at them. The result was byte-identical: same 26 errors, same 741 warnings. Those errors are real design state that upstream tolerates.
 
 Zero ERC errors matters more than six geometry DRC errors, because ERC is what a schematic edit task is graded on. This board also happens to be the more interesting subject: a SoM carrier with a real power tree and several high-speed interfaces in tension is exactly the shape the hard tier was defined for.
 
-Glasgow remains an attractive future fixture, and under the recorded-allowlist rule it is now vendorable; its 26 errors would simply have to be enumerated. It is not rejected, only outranked.
+Glasgow remains an attractive future fixture, and under the recorded-allowlist rule it is now vendorable; its 26 errors would have to be enumerated. It is not rejected, only outranked.
 
 ## Baseline
 
@@ -65,7 +65,7 @@ This fixture is two orders of magnitude larger than the simple tier, and the ari
 
 The board is 1,799,902 lines.
 
-**A `diff_ratio_max` on this fixture must name the sheet it constrains.** Five percent of the whole schematic set is 18,200 lines, which is not a constraint at all — it is permission to rewrite four sheets. Even 1 percent, the figure that works on the microphone board, is 3,640 lines here. A task that renames a net inside `ethernet.kicad_sch` should be bounded against that file's 20,408 lines, at a ratio sized to roughly ten times a correct minimal edit, and should say so in its README. This is the fixture that makes the per-task calibration rule in [FIXTURES.md](../FIXTURES.md) section 6 non-negotiable rather than advisory.
+**A `diff_ratio_max` on this fixture must name the sheet it constrains.** Five percent of the whole schematic set is 18,200 lines, which is not a constraint at all; it is permission to rewrite four sheets. Even 1 percent, the figure that works on the microphone board, is 3,640 lines here. A task that renames a net inside `ethernet.kicad_sch` should be bounded against that file's 20,408 lines, at a ratio sized to roughly ten times a correct minimal edit, and should say so in its README. This is the fixture that makes the per-task calibration rule in [FIXTURES.md](../FIXTURES.md) section 6 non-negotiable rather than advisory.
 
 The hierarchy is also the point. Ten sheets is enough for partial propagation to be a distinguishable failure mode: an agent that renames a net on `supply.kicad_sch` and does not carry it to the sheet pins on the root is doing something visibly different from doing the work correctly, which is precisely what a single-sheet fixture cannot show.
 

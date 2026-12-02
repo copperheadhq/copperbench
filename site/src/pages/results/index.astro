@@ -36,7 +36,7 @@ const comparable = facts.records.filter((r) => r.comparable).length;
       <a href={to(at, 'leaderboard.json')}>Aggregated leaderboard as JSON <Icon name="arrow" /></a>
     </div>
     <div class="card">
-      <div class="card-header"><h4>Comparable means</h4><span class="card-count mono">suite {lb.suiteVersion}</span></div>
+      <div class="card-header"><h4>Comparability</h4><span class="card-count mono">suite {lb.suiteVersion}</span></div>
       <p>
         Schema {lb.schemaVersion}, suite {lb.suiteVersion}, the checked-out task manifest and fixture hashes, and
         {lb.kicadMajor === null ? 'no kicad-cli reference yet' : lb.kicadMajor === 'none' ? 'no kicad-cli' : `kicad-cli ${lb.kicadMajor}`}.

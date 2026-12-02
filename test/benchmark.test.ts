@@ -260,7 +260,9 @@ describe('re-scoring', () => {
     const results = tmp();
     runCli(['--mode', 'gold', '--task', 'do-budget-refusal-pullup', '--results', results]);
     const r = runCli(['--rescore', results]);
-    expect(r.out).toContain('1 re-scored, 0 not comparable, 0 drift(s)');
+    // Without kicad-cli the task's `init` setup cannot run, and a record whose
+    // setup was skipped is segregated rather than re-scored as if it had run.
+    expect(r.out).toContain(kicadCliAvailable() ? '1 re-scored, 0 not comparable, 0 drift(s)' : '0 re-scored, 1 not comparable, 0 drift(s)');
     expect(r.code).toBe(0);
   });
 

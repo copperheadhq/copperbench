@@ -11,13 +11,13 @@ Every failed run is classified into exactly one category by a deterministic rule
 
 \subsection{Reading the taxonomy}
 
-The categories separate three kinds of problem, and the separation is the useful part.
+The categories fall into three groups, plus one model limit.
 
-\emph{Plumbing.} Malformed tool calls, reverted unloadable edits, exhausted turn or repair budgets, stalls, and commit failures indicate the harness is spending the model's turns badly. These are the cheapest failures to fix and rarely say much about the model.
+\emph{Plumbing.} Malformed tool calls, reverted unloadable edits, exhausted turn or repair budgets, stalls, and commit failures indicate the harness is spending the model's turns badly. These are the cheapest failures to fix and rarely say much about the model. An exhausted context window is different: it reflects a limit of the model, and is counted as a model failure rather than set aside.
 
 \emph{Behavior.} Unmet synchronization obligations, left-behind document drift, constraint violations, and false refusals indicate the model understood the mechanics and got the judgment wrong.
 
-\emph{Silent wrongness.} A run that passed verification, committed, and did not make the requested change is the category this benchmark exists to surface. It is invisible to every check the project can run on itself, and it is the failure mode with the highest cost outside the benchmark, where the next observation point is a fabricated board.
+\emph{Wrong target.} A run that passed verification, committed, and did not make the requested change is the category this benchmark is designed to detect. It is invisible to every check the project can run on itself, and it is the failure mode with the highest cost outside the benchmark, where the next observation point is a fabricated board.
 
 \subsection{Worked examples}
 
