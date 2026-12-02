@@ -9,7 +9,7 @@ import { costTitle, duration, labels, route, tokens, usd } from '../lib/board';
 import LeaderboardChart from './LeaderboardChart.astro';
 import ScoreStrip from './ScoreStrip.astro';
 import { capitalize, facts, plural } from '../lib/facts';
-import { to } from '../lib/links';
+import { github, to } from '../lib/links';
 
 interface Props {
   /** The board to show: the release leaderboard by default, or the rolling one. */
@@ -20,7 +20,10 @@ interface Props {
 const { board, rolling = false } = Astro.props;
 const at = Astro.url.pathname;
 const lb = board ?? facts.leaderboard;
-const tasksIn = (tier: string | null) => facts.tasks.filter((t) => tier === null || t.tier === tier).length;
+// A rolling board covers only the tasks its runs did; the release board, the whole suite.
+const ran = new Set(lb.overall.flatMap((r) => r.tasks));
+const tasksIn = (tier: string | null) =>
+  facts.tasks.filter((t) => (tier === null || t.tier === tier) && (!rolling || ran.has(t.id))).length;
 
 const views = [
   { id: 'all', label: 'All tasks', rows: lb.overall, tasks: tasksIn(null) },
@@ -92,7 +95,7 @@ const rankOf = (rows: Row[], i: number) => rows.findIndex((x) => x.strictPassRat
     repeats scored that value), and the copper tick marks the overall score. Time and output tokens per run are shown for reference
     and do not affect rank.
     {singleRun && ' Rows marked single run include at least one task with only one run, and their scores are preliminary.'}
-    {' '}<a href={to(at, 'about')}>How it's scored</a> · <a href={to(at, 'tasks')}>The tasks</a> · <a href={to(at, 'results')}>Every run</a>
+    {' '}<a href={to(at, 'about')}>How it's scored</a> · <a href={to(at, 'tasks')}>The tasks</a> · {rolling ? <a href={github('rolling')}>Every rolling run</a> : <a href={to(at, 'results')}>Every run</a>}
   </p>
 
   {views.map((v, i) => (

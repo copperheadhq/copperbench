@@ -389,7 +389,10 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
       records: recs.length,
       costPerTask: costUsd === null ? null : costUsd / recs.length,
       costedRuns: costs.filter((c) => c !== null).length,
-      uncostedBecause: priceOf(pricing, first.record.model?.id ?? first.record.run.model)?.uncostedBecause ?? null,
+      // Only a route whose runs carry no cost at all: a rolling build that can
+      // price the route (copperhead#540 for Gemini) records costs despite the mark.
+      uncostedBecause:
+        costs.some((c) => c !== null) ? null : (priceOf(pricing, first.record.model?.id ?? first.record.run.model)?.uncostedBecause ?? null),
       meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
       meanTokensOut: mean(tokensOut),
       minRunsPerTask: Math.min(...perTask.values()),

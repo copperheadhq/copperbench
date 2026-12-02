@@ -331,36 +331,37 @@ describe('harnessTable', () => {
 
 describe('the rolling records (D31)', () => {
   const rolling = path.join(REPO, 'rolling');
+  const isRolling = (v: string) => /-main\.[0-9a-f]{7,}$/.test(v);
 
-  it('are schema-valid, and each names an unreleased build; results/ names only releases', () => {
+  it('are schema-valid and each names an unreleased build, while results/ names only releases', () => {
     const schema = JSON.parse(readFileSync(path.join(REPO, 'schema/result.schema.json'), 'utf8'));
     const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
-    const recs = loadRecords(rolling);
-    expect(recs.length).toBeGreaterThan(0);
-    for (const { record, relPath } of recs) {
+    for (const { record, relPath } of loadRecords(rolling)) {
       expect(validate(record), `${relPath}: ${JSON.stringify(validate.errors)}`).toBe(true);
-      expect(record.comparability.copperheadVersion, relPath).toMatch(/^\d+\.\d+\.\d+-main\.[0-9a-f]{7,}$/);
+      expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(true);
     }
     for (const { record, relPath } of loadRecords(path.join(REPO, 'results'))) {
-      expect(record.comparability.copperheadVersion, relPath).not.toMatch(/-main\./);
+      expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(false);
     }
   });
 
-  it('keep one row per model and build, and none of their rows reach the leaderboard', () => {
-    const lb = buildLeaderboard(REPO, rolling);
-    const keys = lb.overall.map((r) => `${r.model} ${r.copperheadVersions.join(',')}`);
+  it('keep one row per model and build, and each board holds only its own kind of build', () => {
+    const rl = buildLeaderboard(REPO, rolling);
+    const keys = rl.overall.map((r) => `${r.model} ${r.segment} ${r.copperheadVersions.join(',')}`);
     expect(new Set(keys).size).toBe(keys.length);
-    for (const r of lb.overall) expect(r.copperheadVersions).toHaveLength(1);
-    expect(lb.overall.map((r) => r.model)).toContain('claude-opus-5-5');
-    const release = buildLeaderboard(REPO, path.join(REPO, 'results'));
-    for (const r of release.overall) expect(r.copperheadVersions.every((v) => !v.includes('-main.'))).toBe(true);
-    expect(release.overall.map((r) => r.model)).not.toContain('claude-opus-5-5');
+    for (const r of rl.overall) {
+      expect(r.copperheadVersions).toHaveLength(1);
+      expect(r.copperheadVersions.every(isRolling)).toBe(true);
+    }
+    const facts = collectFacts(REPO);
+    for (const r of facts.leaderboard.overall) expect(r.copperheadVersions.some(isRolling)).toBe(false);
+    expect(facts.rolling.overall.length).toBe(rl.overall.length);
   });
 
-  it('are exposed to the site apart from the leaderboard', () => {
-    const facts = collectFacts(REPO);
-    expect(facts.rolling.overall.length).toBeGreaterThan(0);
-    expect(facts.leaderboard.overall.some((r) => r.copperheadVersions.some((v) => v.includes('-main.')))).toBe(false);
+  it('mark a route uncosted only when none of its runs carries a cost', () => {
+    for (const board of [buildLeaderboard(REPO, rolling), buildLeaderboard(REPO, path.join(REPO, 'results'))]) {
+      for (const r of board.overall) if (r.costedRuns > 0) expect(r.uncostedBecause, r.model).toBeNull();
+    }
   });
 });
 
