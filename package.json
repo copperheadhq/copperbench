@@ -7,7 +7,7 @@
   "author": "Animesh Chouhan <animesh@copperhead.sh>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chouhanindustries/copperbench.git"
+    "url": "git+https://github.com/copperheadhq/copperbench.git"
   },
   "keywords": [
     "benchmark",

@@ -178,7 +178,7 @@ export function findRepoRoot(start = process.cwd()): string {
 /** The repository's GitHub address, from package.json, without the git+ scheme or the .git suffix. */
 export function repoUrlOf(repoRoot: string): string {
   const pkg = readJson<{ repository?: { url?: string } }>(path.join(repoRoot, 'package.json'));
-  return (pkg.repository?.url ?? 'https://github.com/chouhanindustries/copperbench').replace(/^git\+/, '').replace(/\.git$/, '');
+  return (pkg.repository?.url ?? 'https://github.com/copperheadhq/copperbench').replace(/^git\+/, '').replace(/\.git$/, '');
 }
 
 function subdirs(dir: string): string[] {

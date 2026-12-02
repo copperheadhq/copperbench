@@ -2,7 +2,7 @@
 
 A benchmark for language-model agents on **verified hardware design edits**: real KiCad boards, electrical verification as the oracle, and cost reported alongside pass rate.
 
-It measures models running inside [copperhead](https://github.com/chouhanindustries/copperhead), an agent that edits KiCad projects and verifies its own work with `kicad-cli`. copperhead is a separate repository; this one holds the standard, the fixtures, the tasks, the scorer, the published results, and the paper.
+It measures models running inside [copperhead](https://github.com/copperheadhq/copperhead), an agent that edits KiCad projects and verifies its own work with `kicad-cli`. copperhead is a separate repository; this one holds the standard, the fixtures, the tasks, the scorer, the published results, and the paper.
 
 Start with [STANDARD.md](STANDARD.md). It is normative: it defines the task format, the grading vocabulary, the scoring rules, and what makes two numbers comparable.
 
@@ -30,7 +30,7 @@ Start with [STANDARD.md](STANDARD.md). It is normative: it defines the task form
 
 ## Relationship to copperhead
 
-The benchmark asserts invariants that copperhead's spec defines: exit-path names, transcript event names, and the surgicality bound in its AC-3.7. Those live in [copperhead's SPEC.md](https://github.com/chouhanindustries/copperhead/blob/main/openspec/specs/SPEC.md).
+The benchmark asserts invariants that copperhead's spec defines: exit-path names, transcript event names, and the surgicality bound in its AC-3.7. Those live in [copperhead's SPEC.md](https://github.com/copperheadhq/copperhead/blob/main/openspec/specs/SPEC.md).
 
 Because the two repositories version independently, every result record stamps the copperhead version and commit it ran against, and a mismatch segregates results rather than merging them into a shared table. The scorer's dependency on copperhead internals (the read-only s-expression parser, the report normalizer, the drift check) is deliberately narrow and confined to the three evidence adapters described in STANDARD.md section 4. A change in those internals is a suite-version event.
 
