@@ -35,6 +35,7 @@ COPPERHEAD_BASE_URL=https://<resource>.openai.azure.com/openai/v1 COPPERHEAD_API
   npm run benchmark -- --mode agent --model compat:gpt-5.6-sol --task <id>        # Azure OpenAI, priced from pricing.json
 npm run benchmark -- --dry-run                            # plan and cost estimate, executes nothing
 npm test                                                  # vitest, offline: no provider, no network
+npm run test:ui                                           # build the site, then Playwright checks every page at 8 screen sizes (PW_CHANNEL=chrome to use installed Chrome; UI_ALL_PAGES=1 for all ~300 pages)
 npm run typecheck                                         # tsc --noEmit
 npm run lint:md                                           # markdownlint-cli2 over all docs
 npm run paper                                             # paper/main.pdf + paper/render/page-NN.png
@@ -42,6 +43,8 @@ npm run paper:pdf                                         # PDF only, no page re
 ```
 
 Every paper build renders page images alongside the PDF ([scripts/build-paper.mjs](scripts/build-paper.mjs)), so a revision can be inspected without a viewer. Both outputs are derived and gitignored. The build prefers `latexmk` and falls back to `pdflatex`/`bibtex`; page rendering needs `pdftoppm`. The published PDF comes from [.github/workflows/paper.yml](.github/workflows/paper.yml), which runs the same build on `main` and force-pushes `copperbench.pdf` to the orphan branch `paper-pdf`; the site's "Paper" links point there, through `paperPdf` in [site/src/lib/facts.ts](site/src/lib/facts.ts).
+
+The UI checks ([test/ui/site.ui.ts](test/ui/site.ui.ts), [playwright.config.ts](playwright.config.ts)) drive a real browser over the built site, served by the dependency-free [scripts/serve-site.mjs](scripts/serve-site.mjs), so they stay out of `npm test`. They build with `SITE_URL` set to the local server so the 404 page's absolute asset links resolve; `npm run site` rebuilds for production.
 
 Verification needs no provider credential, no network, and no build step. `ajv` is the single non-dev-tooling dependency, used only to compile the JSON Schemas at validation time; `scripts/hash-fixture.mjs` stays dependency-free so a third party can verify a published hash without installing anything, and `test/hash.test.ts` asserts it never diverges from the TypeScript promotion.
 

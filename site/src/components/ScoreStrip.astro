@@ -1,0 +1,51 @@
+---
+// The score cell of the leaderboard table: the pass rate and, on a 0 to 100
+// track beside it, how the repeats behind it spread (STANDARD.md section 8).
+//
+// The shape is EEBench's inline violin, made discrete. A repeat's pass rate
+// over a handful of binary tasks takes only a few values, so a smoothed
+// density would draw detail the data does not have. Each grey mark is one
+// value some repeat scored, taller the more repeats scored it; the band joins
+// the lowest to the highest; the copper tick is the overall rate. pass^k, the
+// share of tasks passed on every repeat, is in the cell's title.
+import type { Row } from '../../../scripts/lib/leaderboard.ts';
+import { pct } from '../lib/board';
+
+interface Props {
+  row: Row;
+}
+const { row: r } = Astro.props;
+
+const at = (x: number) => `${(x * 100).toFixed(2)}%`;
+const whole = (x: number) => Math.round(x * 100);
+const counts = new Map<number, number>();
+for (const x of r.repeatRates) counts.set(x, (counts.get(x) ?? 0) + 1);
+const most = Math.max(1, ...counts.values());
+const lo = r.repeatRates.length === 0 ? null : Math.min(...r.repeatRates);
+const hi = r.repeatRates.length === 0 ? null : Math.max(...r.repeatRates);
+const spread = lo !== null && hi !== null && hi > lo;
+const title =
+  r.strictPassRate === null
+    ? 'No scoreable run'
+    : [
+        `${pct(r.strictPassRate)}% of ${r.passes + r.fails} scoreable runs passed`,
+        r.repeatRates.length > 1 ? `by repeat: ${r.repeatRates.map((x) => `${pct(x)}%`).join(', ')}` : null,
+        r.passAllRepeats === null ? null : `${pct(r.passAllRepeats)}% of tasks passed every repeat`,
+      ]
+        .filter(Boolean)
+        .join('; ');
+---
+
+<span class="strip" title={title}>
+  <span class="strip-track" aria-hidden="true">
+    {spread && lo !== null && hi !== null && <i class="strip-band" style={`left: ${at(lo)}; width: ${at(hi - lo)}`}></i>}
+    {[...counts.entries()].map(([x, n]) => (
+      <i class="strip-mark" style={`left: ${at(x)}; height: ${(6 + (14 * n) / most).toFixed(1)}px`}></i>
+    ))}
+    {r.strictPassRate !== null && <i class="strip-rate" style={`left: ${at(r.strictPassRate)}`}></i>}
+  </span>
+  <span class="strip-num">
+    <span class="value num">{pct(r.strictPassRate)}</span>
+    {spread && lo !== null && hi !== null && <span class="strip-range num">{whole(lo)}–{whole(hi)}</span>}
+  </span>
+</span>
