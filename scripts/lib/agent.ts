@@ -329,14 +329,22 @@ export function killActiveRuns(): void {
  * selects copperhead's log-style output, which reads cleanly in the log file.
  */
 export function runCopperhead(opts: AgentRunOptions): Promise<AgentRunResult> {
-  const args = [
-    opts.cli,
-    '--repo', opts.sandboxDir,
-    '--plain',
-    'do', opts.request,
-    '--model', opts.model,
-    '--max-turns', String(opts.maxTurns),
-  ];
+  return spawnCapped(
+    [opts.cli, '--repo', opts.sandboxDir, '--plain', 'do', opts.request, '--model', opts.model, '--max-turns', String(opts.maxTurns)],
+    opts,
+  );
+}
+
+/**
+ * Run copperhead (`node <cli> ...args`) in its own process group under a
+ * wall-clock cap: SIGTERM at the cap, SIGKILL after the grace, and whatever
+ * the run left behind is killed when it exits. Shared by agent runs and router
+ * runs (add-router-track), so both are capped the same way.
+ */
+export function spawnCapped(
+  args: string[],
+  opts: { sandboxDir: string; logFile: string; wallClockMs: number; env?: NodeJS.ProcessEnv | undefined; killGraceMs?: number | undefined },
+): Promise<AgentRunResult> {
   const log = openSync(opts.logFile, 'w');
   const started = Date.now();
   const child = spawn(process.execPath, args, {

@@ -1,0 +1,44 @@
+{
+  "id": "route-microphone-board",
+  "tier": "simple",
+  "mode": "route",
+  "fixture": {
+    "path": "fixtures/antmicro-microphone-board",
+    "sha256": "dad443ad059b7cd2ec57313967db7c511caa8bcfd1ba72dc2f02cd3560249529"
+  },
+  "request": {
+    "prompt": "Route every unrouted connection on the board without moving any part."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 1,
+    "maxRepairCycles": 0
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 1,
+    "wallClockSec": 1800
+  },
+  "tags": [
+    "routing",
+    "router-track",
+    "autoroute"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 0,
+      "warnings": 18,
+      "warningTypes": {
+        "isolated_copper": 5,
+        "lib_footprint_issues": 13
+      },
+      "unconnectedItems": 11,
+      "schematicParity": 0
+    }
+  }
+}

@@ -15,14 +15,14 @@ Two rules generate most of what follows.
 
 ## 1. Scope and non-claims
 
-copperbench measures how well a model behaves **inside the copperhead harness** on real KiCad projects: whether it makes the requested change, whether the change survives electrical verification, whether it stays inside recorded budgets, whether it refuses when refusal is correct, what that costs, and how surgically it edits.
+copperbench has two tracks. The **model track**, which everything below describes unless it says otherwise, measures how well a model behaves **inside the copperhead harness** on real KiCad projects: whether it makes the requested change, whether the change survives electrical verification, whether it stays inside recorded budgets, whether it refuses when refusal is correct, what that costs, and how surgically it edits.
 
 It does not measure, and no result from it may be presented as measuring:
 
 - **Fabrication readiness.** The oracle establishes that a design is legal and self-consistent. ERC clean, DRC clean, and docs agreeing with the schematic is a floor, not a verdict on the board.
 - **Design quality.** Whether a part choice is wise, whether a topology is sensible, whether a layout is good. The optional rubric tier (section 12) gestures at this and is labeled as opinion.
 - **Model capability in general.** Results are conditioned on copperhead's prompts, tools, and gates. A model that scores poorly here may do better in a different harness, and that is a finding about the harness as much as the model.
-- **`kicad-cli` or copperhead performance.** Wall-clock is recorded for cost context only.
+- **`kicad-cli` or copperhead performance, on the model track.** Wall-clock is recorded for cost context only. The **router track** (section 16) is the one exception: it measures copperhead's routing engine and the router behind it, with no model in the loop, and its results never enter a model row.
 
 ---
 
@@ -51,7 +51,7 @@ A **suite** is a named subset of tasks (`smoke`, `full`, or a custom selection).
 | --- | --- |
 | `id` | Task identifier, matching the directory name |
 | `tier` | `simple`, `medium`, or `hard`, per the reasoning load in [examples/README.md](https://github.com/chouhanindustries/copperhead/blob/main/examples/README.md) |
-| `mode` | `do`, `create`, `sync`, or `check`: which copperhead surface the runner drives |
+| `mode` | `do`, `create`, `sync`, `check`, or `route`: which copperhead surface the runner drives. `route` is the router track (section 16) |
 | `fixture.path` | Path under `fixtures/` to the starting project |
 | `fixture.sha256` | Content hash of that fixture tree (section 3.2) |
 | `request` | The prompt string for `do` and `sync`, or the brief path for `create` |
@@ -168,6 +168,7 @@ Closed. Adding a type bumps the suite version (section 9).
 | `drc_no_new_violations` | optional `severity` | No DRC violation appears that is not in the recorded baseline (the task's, when it records one) |
 | `erc_clean` | optional `severity` | ERC over the end-state schematic reports nothing at that severity |
 | `drc_clean` | optional `severity` | DRC over the end-state board reports nothing at that severity, and no unrouted connection or parity issue at any severity |
+| `unrouted_max` | `max` | The end-state DRC, with zones refilled when the task asks, reports at most `max` unrouted connections; a failure names them (router track, section 16) |
 | `check_clean` | | A full `copperhead check` over the sandbox exits 0 |
 | `drift_clean` | | The doc-drift check finds no mismatch between docs and the schematic |
 | `net_present` | `net` | A net of that name exists in the schematic |
@@ -287,7 +288,7 @@ Every result record carries a comparability stamp:
 
 Records merge into a shared table only when `schemaVersion`, `suiteVersion`, task manifest hash, fixture hash, and `kicad-cli` major version all agree. Records that disagree render in a separate, labeled section and are never averaged into a shared row.
 
-**Editing any task manifest, fixture, or the assertion vocabulary bumps `suiteVersion`.** Re-running the whole matrix on every suite edit is unaffordable, which is exactly why segregation has to be mechanical rather than remembered. Because grading is deterministic and offline, preserved sandboxes can be re-scored under a new suite version at no API cost.
+**Editing any task manifest, fixture, or the assertion vocabulary bumps `suiteVersion`.** The router track (section 16) keeps its own suite version: a router task, a router start state or a router-only assertion bumps that one, and leaves every model record comparable. Re-running the whole matrix on every suite edit is unaffordable, which is exactly why segregation has to be mechanical rather than remembered. Because grading is deterministic and offline, preserved sandboxes can be re-scored under a new suite version at no API cost.
 
 ### 9.1 Reference environment
 
@@ -368,6 +369,8 @@ One JSON record per run, at:
 results/<date>/<model>/<task-id>/run-<n>.json
 ```
 
+A router-track record lives at `results/<date>/router-<engine>-<version>/<task-id>/run-<n>.json`, carries `run.runMode: route`, and names its subject in a `router` block in place of a model (section 16).
+
 Records are **append-only**: never edited after write. Each is self-describing enough to interpret and re-score in isolation (schema: `schema/result.schema.json`).
 
 Before any artifact is written under `results/`, it is scanned against the credential pattern set (section 6.1). A match **hard-fails the run**; it is not scrubbed silently. AC-4.1 already covers transcripts at write time, but only for the patterns copperhead knows, so this scan is the backstop rather than a duplicate — and benchmark output is the surface most likely to be published.
@@ -399,3 +402,63 @@ Re-scoring reads preserved sandboxes and transcripts and recomputes every assert
 5. Bump `suiteVersion`.
 
 If grading the task would need a check outside section 6, propose the vocabulary addition rather than writing a bespoke checker. That conversation is the point: it is where an ad-hoc opinion about one task either becomes a general, reviewable rule or gets dropped.
+
+---
+
+## 16. The router track
+
+The router track measures **copperhead's routing engine and the autorouter it drives**, on the same vetted fixtures, with no model in the loop. Routing is deterministic and calls no model, which is rule one at its plainest: running a router task needs no provider, and grading it needs nothing the run did not write.
+
+**Subject.** A router run's subject is the router copperhead drove: its engine and version, thread count and pass limit, the sha256 of its jar, and the Java major version it ran on. These are recorded in the record's `router` block, beside the DSN and SES hashes copperhead's transcript reports. `run.model` is `router:<engine>-<version>`. Cost is zero; wall-clock time is recorded.
+
+**Tasks.** A router task is `mode: route`, `expectedOutcome: edit`, with `verification.refillZones` and a `setup.patch` written by `make-start-patch.ts --strip-routing`. The patch removes everything a human routed:
+
+- every track, arc and via;
+- every teardrop zone;
+- every copper shape on a net;
+- every zone fill.
+
+Footprints, pour outlines, rule areas and no-net copper shapes stay. The request is the same on every router task: route every connection without moving a part. The task records the stripped board's DRC baseline, unrouted count included.
+
+**No leak check.** The leak check (3.1) and document redaction exist so a model cannot read the answer out of its starting files. A router reads only the board's geometry, so router start states are checked for their strip instead: the patch changes only the board, and the patched board holds no track, arc, via, teardrop or copper shape on a net.
+
+**Run.** `--mode route` runs `copperhead route --write --json` in the sandbox. copperhead writes the route only when it routed something and added no DRC finding, and its transcript is the evidence.
+
+| Exit path | Verdict |
+| --- | --- |
+| `router-unavailable` | **unscoreable**: the run measured the machine, not the router |
+| `router-error` | **fail**, category `router-error` |
+| `route-blocked` | **fail**, category `route-blocked`: a layout constraint's net class kept the router from running |
+| `route-incomplete` | **fail**, category `incomplete-route`, unless the required assertions pass |
+
+**Grading.** Every router task requires:
+
+- `unrouted_max` with `max: 0`;
+- `drc_no_new_violations` against the stripped baseline;
+- `footprints_unmoved`;
+- `files_touched_subset` naming the board and copperhead's own run directory.
+
+**Discrimination.** The no-op leaves every connection unrouted and must fail. The reference solution restores the human routing from the fixture tree and must pass.
+
+**Headlines.** There are two, per task and router, never blended with section 7's:
+
+1. **Strict pass rate:** fully routed, with no new DRC finding, written to the board.
+2. **Completion:** the router's own route, (unrouted before − unrouted after) / unrouted before. A route copperhead refused to write still has a completion; the strict verdict says it was not written.
+
+Wall-clock time sits beside them, never as a score. A track-wide completion states its weighting inline.
+
+**Repeats.** Router tasks run twice. At one thread a router is expected to reproduce its session byte for byte, so differing SES hashes are reported as a consistency failure, naming the task.
+
+**Suite version.** The two tracks never share a row, so they version apart. Router records are stamped with the router suite version (`ROUTER_SUITE_VERSION`), and a router-track edit bumps it alone. Without that, adding the router track would have segregated every published model record for a change that grades none of them.
+
+**Comparability.** Router records merge into one row only when they agree on:
+
+- this standard's stamp (section 9);
+- the router engine and version, and the router jar hash;
+- the Java major version.
+
+Anything else renders separately.
+
+**Showcase.** `scripts/render-routing.ts` renders each router task's stripped start, human-routed fixture and routed result with the reference `kicad-cli` into `site/public/routing/`, and the site's routing page shows them beside the run's figures. A `--check` regenerates the renders and fails on drift. Because sandboxes are never committed, the routed view is regenerated only where its run's sandbox is present, and the check says when it is not.
+
+**Licensing.** Only fixtures vetted under [fixtures/FIXTURES.md](fixtures/FIXTURES.md) section 3 become router tasks, so every render republishes only what this repository may redistribute. The router itself is environment, like `kicad-cli`: it is stamped, never vendored.

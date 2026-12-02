@@ -403,7 +403,14 @@ function validateStartState(
     return;
   }
   try {
-    if (fixture.board !== null) {
+    if (fixture.board !== null && task['mode'] === 'route') {
+      // A router reads only board geometry, so a router start state is checked
+      // for its strip, not for leaks (add-router-track R2).
+      const stray = changed.filter((f) => f !== fixture.board);
+      if (stray.length > 0) fail(ctx, rel, 'a router task\'s start patch may change only the board', stray);
+      const left = routedItemsLeft(readFileSync(path.join(patched, fixture.board), 'utf8'));
+      if (left.length > 0) fail(ctx, rel, 'the router start state still holds routed copper', left);
+    } else if (fixture.board !== null) {
       const leaks = findLeaks(readFileSync(path.join(fixture.treeDir, fixture.board), 'utf8'), patched, fixture.board);
       if (leaks.length > 0) {
         fail(
@@ -528,4 +535,24 @@ function main(argv: string[]): number {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
+}
+
+/**
+ * What a router start state must not hold (add-router-track R2): a top-level
+ * track, arc or via, a teardrop zone, or a copper shape on a net.
+ */
+export function routedItemsLeft(board: string): string[] {
+  const left: string[] = [];
+  const count = (re: RegExp): number => (board.match(re) ?? []).length;
+  const tracks = count(/^\t\((?:segment|arc)$/gm);
+  const vias = count(/^\t\(via$/gm);
+  const teardrops = count(/^\t\t\t\(teardrop\b/gm);
+  const shapes = [...board.matchAll(/^\t\(gr_\w+\n[\s\S]*?^\t\)$/gm)].filter((m) =>
+    /\(layer "[^"]*\.Cu"\)/.test(m[0]) && /\n\t\t\(net (?:[1-9]\d*|"(?:[^"\\]|\\.)+")\)/.test(m[0]),
+  ).length;
+  if (tracks) left.push(`${tracks} track(s) or arc(s)`);
+  if (vias) left.push(`${vias} via(s)`);
+  if (teardrops) left.push(`${teardrops} teardrop(s)`);
+  if (shapes) left.push(`${shapes} copper shape(s) on a net`);
+  return left;
 }

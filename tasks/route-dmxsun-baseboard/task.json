@@ -1,0 +1,49 @@
+{
+  "id": "route-dmxsun-baseboard",
+  "tier": "simple",
+  "mode": "route",
+  "fixture": {
+    "path": "fixtures/openlighting-dmxsun-baseboard",
+    "sha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4"
+  },
+  "request": {
+    "prompt": "Route every unrouted connection on the board without moving any part."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 1,
+    "maxRepairCycles": 0
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 1,
+    "wallClockSec": 1800
+  },
+  "tags": [
+    "routing",
+    "router-track",
+    "autoroute"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 1,
+      "errorTypes": {
+        "courtyards_overlap": 1
+      },
+      "warnings": 43,
+      "warningTypes": {
+        "lib_footprint_issues": 43
+      },
+      "unconnectedItems": 78,
+      "schematicParity": 1,
+      "schematicParityTypes": {
+        "footprint_symbol_mismatch": 1
+      }
+    }
+  }
+}

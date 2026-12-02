@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-mikoto",
+    "tier": "medium",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "zhiayang-mikoto",
+    "sha256": "85e81c58af200cc3fb39c8ec0e711acbc02fa4929ad9d9ffeddcfa8aff9dae42"
+  },
+  "run": {
+    "model": "router:freerouting-2.6.0",
+    "repeat": 2,
+    "runMode": "route",
+    "llmCache": false,
+    "baselineSha": "9fa44407e584872ed7bf113fef81a448b87442cd",
+    "durationMs": 124246,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5714,
+  "failureCategory": "incomplete-route",
+  "firstFailedRequired": "fully-routed",
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "38 unrouted connection(s), more than 0: PTH pad 26 [VDD_NRF] of U4 to Track [VDD_NRF] on F.Cu, length 0.4598 mm; Track [Net-(U1-XC2)] on F.Cu, length 0.5967 mm to Pad 1 [Net-(U1-XC2)] of C7 on F.Cu; Pad D23 [Net-(U1-DEC3)] of U1 on F.Cu to Pad 1 [Net-(U1-DEC3)] of C11 on F.Cu; Pad 1 [Net-(U1-DECUSB)] of C13 on F.Cu to Pad AC5 [Net-(U1-DECUSB)] of U1 on F.Cu; Track [VBAT] on F.Cu, length 0.1913 mm to Track [VBAT] on F.Cu, length 0.5000 mm; …"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (1 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "3 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "c309a6098a189ab5430c387f907b4504571ab4589cbf04a9b4bcfeed7467f584",
+    "fixtureSha256": "85e81c58af200cc3fb39c8ec0e711acbc02fa4929ad9d9ffeddcfa8aff9dae42",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  },
+  "router": {
+    "engine": "freerouting",
+    "version": "2.6.0",
+    "threads": 1,
+    "maxPasses": 20,
+    "dsnSha256": "5f18ad3207b1ac7e8d7e7c74390b113c27ddaccb17a11d0af873a7c411fb405b",
+    "sesSha256": "b0e245eaab30ad2b9d392335dc35bce14085801213083fbeecf8de587f0ece51",
+    "jarSha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729",
+    "javaMajor": 25,
+    "outcome": "partial",
+    "written": true,
+    "unroutedBefore": 119,
+    "unroutedAfter": 38,
+    "added": {
+      "segments": 385,
+      "arcs": 0,
+      "vias": 49
+    },
+    "introduced": [],
+    "wallClockMs": 124246,
+    "sandboxPath": ".sandboxes/2026-12-02/router-freerouting-2.6.0/route-mikoto/run-2"
+  }
+}

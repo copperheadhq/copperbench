@@ -21,7 +21,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { SCHEMA_VERSION, SUITE_VERSION, taskManifestHash } from './record.ts';
+import { SCHEMA_VERSION, SUITE_VERSION, suiteVersionFor, taskManifestHash } from './record.ts';
 import type { Verdict } from './score.ts';
 import { loadPricing, priceOf, type PriceTable } from './agent.ts';
 
@@ -60,6 +60,25 @@ export interface ResultRecord {
   cost?: { usd: number | null; priceTableVersion: string | null };
   stats?: { exitPath: string; turnsUsed: number; maxTurns: number; tokensIn: number; tokensOut: number };
   artifacts?: { transcriptPath: string; sandboxPreserved: boolean; sandboxPath?: string | null };
+  /** Router-track subject and outcome (add-router-track R3); present exactly when run.runMode is route. */
+  router?: {
+    engine: string;
+    version: string | null;
+    threads: number | null;
+    maxPasses: number | null;
+    dsnSha256: string | null;
+    sesSha256: string | null;
+    jarSha256: string | null;
+    javaMajor: number | null;
+    outcome: string;
+    written: boolean;
+    unroutedBefore: number | null;
+    unroutedAfter: number | null;
+    added: { segments: number; arcs: number; vias: number } | null;
+    introduced: string[];
+    wallClockMs: number;
+    sandboxPath: string;
+  };
   verdict: Verdict;
   partialCredit: number;
   failureCategory: string | null;
@@ -177,7 +196,9 @@ export function segregate(
     const c = rec.record.comparability;
     const reasons: string[] = [];
     if (c.schemaVersion !== ref.schemaVersion) reasons.push(`schemaVersion ${c.schemaVersion} ≠ ${ref.schemaVersion}`);
-    if (c.suiteVersion !== ref.suiteVersion) reasons.push(`suiteVersion ${c.suiteVersion} ≠ ${ref.suiteVersion}`);
+    // each track is compared against its own suite version (add-router-track R1)
+    const expected = rec.record.task.mode === 'route' ? suiteVersionFor('route') : ref.suiteVersion;
+    if (c.suiteVersion !== expected) reasons.push(`suiteVersion ${c.suiteVersion} ≠ ${expected}`);
     const task = ref.tasks.get(rec.record.task.id);
     if (task === undefined) reasons.push(`task ${rec.record.task.id} is not in the suite`);
     else {
@@ -210,8 +231,14 @@ export function segregate(
   return { comparable, incomparable, kicadMajor: major };
 }
 
+/** The suite's own discrimination runs: noop and gold. */
 export function isHarness(rec: LoadedRecord): boolean {
-  return rec.record.run.runMode !== 'agent';
+  return rec.record.run.runMode === 'noop' || rec.record.run.runMode === 'gold';
+}
+
+/** The router track (add-router-track R1): never a model row, never a harness row. */
+export function isRouter(rec: LoadedRecord): boolean {
+  return rec.record.run.runMode === 'route';
 }
 
 export interface Row {
@@ -292,7 +319,8 @@ function mean(xs: number[]): number | null {
 function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
   const byRoute = new Map<string, LoadedRecord[]>();
   for (const rec of records) {
-    if (isHarness(rec)) continue;
+    // model rows are agent runs only: harness and router records have their own tables (R1)
+    if (rec.record.run.runMode !== 'agent') continue;
     const model = rec.record.model?.id ?? rec.record.run.model;
     const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}`;
     byRoute.set(key, [...(byRoute.get(key) ?? []), rec]);
@@ -394,6 +422,88 @@ export function harnessTable(records: LoadedRecord[]): HarnessRow[] {
   return [...byTask.values()].sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.taskId.localeCompare(b.taskId));
 }
 
+/**
+ * One router-track row (add-router-track R5, R7): a task under one router,
+ * keyed by everything a router's behaviour depends on. Completion is the
+ * router's own route, (before − after) / before; strict pass is the graded
+ * end state, which holds the route only when copperhead wrote it.
+ */
+export interface RouterRow {
+  taskId: string;
+  tier: Tier;
+  fixtureId: string;
+  subject: string;
+  engine: string;
+  version: string | null;
+  jarSha256: string | null;
+  javaMajor: number | null;
+  runs: number;
+  passes: number;
+  fails: number;
+  unscoreable: number;
+  /** Connections the stripped board left to route. */
+  toRoute: number | null;
+  /** Connections the router routed in the latest run. */
+  routed: number | null;
+  completion: number | null;
+  /** Whether copperhead wrote the latest route (it refuses a route that adds a DRC finding). */
+  written: boolean;
+  introduced: string[];
+  failureCategory: string | null;
+  wallClockMs: number;
+  /** False when two runs' sessions differ: the router was not deterministic (R5). */
+  deterministic: boolean;
+  added: { segments: number; arcs: number; vias: number } | null;
+  relPath: string;
+  sandboxPath: string;
+}
+
+export function routerTable(records: LoadedRecord[]): RouterRow[] {
+  const groups = new Map<string, LoadedRecord[]>();
+  for (const rec of records) {
+    const r = rec.record.router;
+    if (!isRouter(rec) || r === undefined) continue;
+    const key = [rec.record.task.id, r.engine, r.version, r.jarSha256, r.javaMajor].join('\u0000');
+    groups.set(key, [...(groups.get(key) ?? []), rec]);
+  }
+  const rows: RouterRow[] = [];
+  for (const recs of groups.values()) {
+    const sorted = [...recs].sort((a, b) => (a.date === b.date ? a.relPath.localeCompare(b.relPath) : a.date.localeCompare(b.date)));
+    const latest = sorted.at(-1)!;
+    const r = latest.record.router!;
+    const sessions = new Set(sorted.map((x) => x.record.router?.sesSha256).filter((s): s is string => typeof s === 'string'));
+    const before = r.unroutedBefore;
+    const after = r.unroutedAfter;
+    const routed = before !== null && after !== null ? before - after : null;
+    rows.push({
+      taskId: latest.record.task.id,
+      tier: latest.record.task.tier,
+      fixtureId: latest.record.fixture.id,
+      subject: latest.record.run.model,
+      engine: r.engine,
+      version: r.version,
+      jarSha256: r.jarSha256,
+      javaMajor: r.javaMajor,
+      runs: sorted.length,
+      passes: sorted.filter((x) => x.record.verdict === 'pass').length,
+      fails: sorted.filter((x) => x.record.verdict === 'fail').length,
+      unscoreable: sorted.filter((x) => x.record.verdict === 'unscoreable').length,
+      toRoute: before,
+      routed,
+      completion: before !== null && before > 0 && routed !== null ? routed / before : null,
+      written: r.written,
+      introduced: r.introduced,
+      failureCategory: latest.record.failureCategory,
+      wallClockMs: r.wallClockMs,
+      deterministic: sessions.size <= 1,
+      added: r.added,
+      relPath: latest.relPath,
+      sandboxPath: r.sandboxPath,
+    });
+  }
+  return rows.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.taskId.localeCompare(b.taskId) || a.subject.localeCompare(b.subject));
+}
+
 export interface Leaderboard {
   schemaVersion: string;
   suiteVersion: string;
@@ -403,6 +513,7 @@ export interface Leaderboard {
     records: number;
     agentRecords: number;
     harnessRecords: number;
+    routerRecords: number;
     incomparable: number;
     dates: string[];
   };
@@ -411,6 +522,8 @@ export interface Leaderboard {
   overall: Row[];
   incomparable: Array<{ relPath: string; model: string; task: string; reasons: string[] }>;
   harness: HarnessRow[];
+  /** The router track, apart from every model row (add-router-track R1). */
+  router: RouterRow[];
 }
 
 /** Everything a generated surface needs, computed once from results/. */
@@ -425,8 +538,9 @@ export function buildLeaderboard(repoRoot: string, resultsDir: string): Leaderbo
     kicadMajor: major,
     snapshot: {
       records: records.length,
-      agentRecords: records.filter((r) => !isHarness(r)).length,
+      agentRecords: records.filter((r) => r.record.run.runMode === 'agent').length,
       harnessRecords: records.filter(isHarness).length,
+      routerRecords: records.filter(isRouter).length,
       incomparable: incomparable.length,
       dates: [...new Set(records.map((r) => r.date))].sort(),
     },
@@ -436,5 +550,6 @@ export function buildLeaderboard(repoRoot: string, resultsDir: string): Leaderbo
       .map(({ rec, reasons }) => ({ relPath: rec.relPath, model: rec.record.run.model, task: rec.record.task.id, reasons }))
       .sort((a, b) => a.relPath.localeCompare(b.relPath)),
     harness: harnessTable(comparable),
+    router: routerTable(comparable),
   };
 }

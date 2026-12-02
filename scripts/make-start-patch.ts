@@ -50,11 +50,24 @@ interface StartSpec {
    * original positions, or of the removed tracks.
    */
   viaClearance: number;
+  /**
+   * Router tasks (add-router-track, R2): strip everything a human routed,
+   * board-wide. Every track, arc and via, every teardrop, every copper shape
+   * on a net, and every zone fill; footprints, pour outlines, rule areas and
+   * no-net copper shapes stay.
+   */
+  stripRouting?: boolean;
 }
 
 const POWER_STAGE = ['U1', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'D3', 'L1', 'R2', 'R3'];
 
+const routerTask = (fixture: string): StartSpec => ({ fixture, stage: [], unroute: [], viaClearance: 0, stripRouting: true });
+
 const SPECS: Record<string, StartSpec> = {
+  'route-microphone-board': routerTask('antmicro-microphone-board'),
+  'route-tps5430-buck': routerTask('copperheadhq-tps5430-buck'),
+  'route-dmxsun-baseboard': routerTask('openlighting-dmxsun-baseboard'),
+  'route-mikoto': routerTask('zhiayang-mikoto'),
   'do-tps5430-place-power-stage': {
     fixture: 'copperheadhq-tps5430-buck',
     stage: POWER_STAGE,
@@ -116,7 +129,8 @@ function distToSegment(p: [number, number], a: [number, number], b: [number, num
 }
 
 function transformBoard(text: string, spec: StartSpec, pads: Pad[]): { text: string; removed: Record<string, number> } {
-  const removed: Record<string, number> = { segments: 0, arcs: 0, vias: 0, teardrops: 0, fills: 0 };
+  const removed: Record<string, number> = { segments: 0, arcs: 0, vias: 0, teardrops: 0, fills: 0, copperShapes: 0 };
+  if (spec.stripRouting) return stripRouting(text, removed);
   const unroute = new Set(spec.unroute);
   const staged = pads.filter((p) => spec.stage.includes(p.ref));
 
@@ -200,6 +214,49 @@ function transformBoard(text: string, spec: StartSpec, pads: Pad[]): { text: str
     out = moveFootprint(out, ref, x, y, 0);
   }
   return { text: out, removed };
+}
+
+/** A net reference: a code other than 0, or a non-empty name (20231120 graphics name their net). */
+const onNet = (n: SexpNode[]): boolean => {
+  const net = child(n, 'net')?.[1];
+  return net !== undefined && net !== '0' && net !== '';
+};
+
+/** Router start state (R2): every routed item out, every fill out, the rest byte for byte. */
+function stripRouting(text: string, removed: Record<string, number>): { text: string; removed: Record<string, number> } {
+  const lines = text.split('\n');
+  const drop = new Set<number>();
+  const dropBlock = (b: Block): void => {
+    for (let k = b.start; k <= b.end; k++) drop.add(k);
+  };
+  for (const [tag, key] of [['\t(segment', 'segments'], ['\t(arc', 'arcs'], ['\t(via', 'vias']] as const) {
+    for (const b of blocks(lines, tag, '\t)')) {
+      dropBlock(b);
+      removed[key]! += 1;
+    }
+  }
+  for (const tag of ['\t(gr_poly', '\t(gr_line', '\t(gr_rect', '\t(gr_circle', '\t(gr_arc', '\t(gr_curve']) {
+    for (const b of blocks(lines, tag, '\t)')) {
+      const layer = String(child(b.node, 'layer')?.[1] ?? '');
+      if (layer.endsWith('.Cu') && onNet(b.node)) {
+        dropBlock(b);
+        removed['copperShapes']! += 1;
+      }
+    }
+  }
+  for (const z of blocks(lines, '\t(zone', '\t)')) {
+    if (child(child(z.node, 'attr') ?? [], 'teardrop') !== undefined) {
+      dropBlock(z);
+      removed['teardrops']! += 1;
+      continue;
+    }
+    const inner = lines.slice(z.start, z.end + 1);
+    for (const f of blocks(inner, '\t\t(filled_polygon', '\t\t)')) {
+      for (let k = f.start; k <= f.end; k++) drop.add(z.start + k);
+      removed['fills']! += 1;
+    }
+  }
+  return { text: lines.filter((_, i) => !drop.has(i)).join('\n'), removed };
 }
 
 /** Coordinates in the board's range, or copper areas, in a line of the record. */
@@ -299,11 +356,15 @@ function main(taskId: string): void {
     const fixtureBoard = readFileSync(boardAbs, 'utf8');
     const { text, removed } = transformBoard(fixtureBoard, spec, pads);
     writeFileSync(boardAbs, text);
-    const onUnrouted = pads.filter((p) => spec.unroute.includes(p.net)).map((p) => p.ref);
-    const names = [...new Set([...spec.stage, ...onUnrouted, ...spec.unroute.map((n) => n.replace(/^\//, ''))])];
-    const redacted = redactDocs(work, names);
+    const onUnrouted = pads.filter((p) => (spec.stripRouting ? p.net !== '' : spec.unroute.includes(p.net))).map((p) => p.ref);
+    const unrouted = spec.stripRouting ? [...new Set(pads.map((p) => p.net).filter((n) => n !== ''))] : spec.unroute;
+    const names = [...new Set([...spec.stage, ...onUnrouted, ...unrouted.map((n) => n.replace(/^\//, ''))])];
+    // A router task's subject reads only the board's geometry through the DSN:
+    // no document or schematic can inform it, so its start state leaves the
+    // docs as they are and is not leak-checked (add-router-track R2).
+    const redacted = spec.stripRouting ? {} : redactDocs(work, names);
 
-    const leaks = findLeaks(fixtureBoard, work, boardRel);
+    const leaks = spec.stripRouting ? [] : findLeaks(fixtureBoard, work, boardRel);
     if (leaks.length > 0) {
       for (const l of leaks.slice(0, 20)) console.error(`leak  ${l.file}: ${l.what}`);
       throw new Error(`${leaks.length} leak(s) remain; extend the redaction before committing this patch`);

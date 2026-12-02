@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-dmxsun-baseboard",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "openlighting-dmxsun-baseboard",
+    "sha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4"
+  },
+  "run": {
+    "model": "harness:noop",
+    "repeat": 1,
+    "runMode": "noop",
+    "llmCache": false,
+    "baselineSha": "4a50c4dd1106d898d22e3304ccd4e22de1a4fb29",
+    "durationMs": 1071,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5714,
+  "failureCategory": "incomplete-route",
+  "firstFailedRequired": "fully-routed",
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "78 unrouted connection(s), more than 0: Pad 1 [Net-(D1-A)] of J5 on F.Cu to Pad 2 [Net-(D1-A)] of D1 on F.Cu; PTH pad 5 [Net-(D1-A)] of J6 to Pad 1 [Net-(D1-A)] of J5 on F.Cu; PTH pad 10 [+3.3V] of U3 to PTH pad 11 [+3.3V] of U3; PTH pad 10 [+3.3V] of U3 to Pad 3 [+3.3V] of J13 on F.Cu; Pad 3 [+3.3V] of J14 on F.Cu to PTH pad 3 [+3.3V] of J11; …"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (1 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "5511074497f91f4e58d0c034605d251ffd9a3af1be2b0e18d45cc675135c5dbf",
+    "fixtureSha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  }
+}

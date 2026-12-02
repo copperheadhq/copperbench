@@ -150,6 +150,26 @@ const clean = (kind: 'ERC' | 'DRC'): Handler => async (args, ev) => {
     : fail(`DRC has ${left.join(' and ')} below ${severity} severity; clean allows none`);
 };
 
+/**
+ * At most `max` unrouted connections in the end-state DRC, under the task's
+ * verification settings, zone refill included (add-router-track R4). The
+ * detail names what is left, so a partial route says which connections.
+ */
+const unroutedMax: Handler = async (args, ev) => {
+  if (ev.boardPath === null) return unevaluable('fixture declares no board, so nothing is routed or unrouted');
+  if (!ev.kicadAvailable) return unevaluable('DRC requires kicad-cli, which was not available in this environment');
+  const report = drcFor(ev, false);
+  if (report === undefined) return fail('DRC could not run against the board; it may be unloadable');
+  const max = Number(args['max']);
+  const n = report.unconnected.length;
+  if (n <= max) return pass(`${n} unrouted connection(s), at most ${max}`);
+  const named = report.unconnected
+    .slice(0, 5)
+    .map((u) => (u.items ?? []).map((i) => i.description ?? '?').join(' to ') || (u.description ?? 'an unconnected item'))
+    .join('; ');
+  return fail(`${n} unrouted connection(s), more than ${max}: ${named}${n > 5 ? '; …' : ''}`);
+};
+
 // ---------------------------------------------------------------------------
 // End state
 // ---------------------------------------------------------------------------
@@ -632,6 +652,7 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
   drc_no_new_violations: noNewViolations('DRC'),
   erc_clean: clean('ERC'),
   drc_clean: clean('DRC'),
+  unrouted_max: unroutedMax,
   check_clean: needsKicad('copperhead check'),
   drift_clean: needsKicad('doc-drift check'),
 

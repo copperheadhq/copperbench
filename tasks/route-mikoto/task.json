@@ -1,0 +1,51 @@
+{
+  "id": "route-mikoto",
+  "tier": "medium",
+  "mode": "route",
+  "fixture": {
+    "path": "fixtures/zhiayang-mikoto",
+    "sha256": "85e81c58af200cc3fb39c8ec0e711acbc02fa4929ad9d9ffeddcfa8aff9dae42"
+  },
+  "request": {
+    "prompt": "Route every unrouted connection on the board without moving any part."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 1,
+    "maxRepairCycles": 0
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 1,
+    "wallClockSec": 3600
+  },
+  "tags": [
+    "routing",
+    "router-track",
+    "autoroute"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 1,
+      "errorTypes": {
+        "zones_intersect": 1
+      },
+      "warnings": 5,
+      "warningTypes": {
+        "isolated_copper": 3,
+        "lib_footprint_mismatch": 2
+      },
+      "unconnectedItems": 119,
+      "schematicParity": 84,
+      "schematicParityTypes": {
+        "footprint_symbol_mismatch": 19,
+        "footprint_symbol_field_mismatch": 65
+      }
+    }
+  }
+}

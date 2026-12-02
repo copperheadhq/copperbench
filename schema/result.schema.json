@@ -19,7 +19,10 @@
     "comparability"
   ],
   "properties": {
-    "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "suiteVersion": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$",
@@ -28,54 +31,123 @@
     "task": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "tier", "mode", "expectedOutcome"],
+      "required": [
+        "id",
+        "tier",
+        "mode",
+        "expectedOutcome"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "tier": { "enum": ["simple", "medium", "hard"] },
-        "mode": { "enum": ["do", "create", "sync", "check"] },
-        "expectedOutcome": { "enum": ["edit", "refusal", "flag"] },
-        "variantOf": { "type": ["string", "null"] }
+        "id": {
+          "type": "string"
+        },
+        "tier": {
+          "enum": [
+            "simple",
+            "medium",
+            "hard"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "do",
+            "create",
+            "sync",
+            "check",
+            "route"
+          ]
+        },
+        "expectedOutcome": {
+          "enum": [
+            "edit",
+            "refusal",
+            "flag"
+          ]
+        },
+        "variantOf": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "fixture": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "sha256"],
+      "required": [
+        "id",
+        "sha256"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        "id": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
       }
     },
     "run": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["model", "repeat", "runMode", "llmCache", "baselineSha", "durationMs", "setupSkipped"],
+      "required": [
+        "model",
+        "repeat",
+        "runMode",
+        "llmCache",
+        "baselineSha",
+        "durationMs",
+        "setupSkipped"
+      ],
       "properties": {
         "model": {
           "type": "string",
           "description": "The model id for an agent run; `harness:noop` or `harness:gold` for the provider-free modes."
         },
-        "repeat": { "type": "integer", "minimum": 1 },
+        "repeat": {
+          "type": "integer",
+          "minimum": 1
+        },
         "runMode": {
-          "enum": ["noop", "gold", "agent"],
-          "description": "noop and gold are the suite's own discrimination check and never enter a model row."
+          "enum": [
+            "noop",
+            "gold",
+            "agent",
+            "route"
+          ],
+          "description": "noop and gold are the suite's own discrimination check and never enter a model row. route is the router track (STANDARD.md section 16): its records never enter a model row."
         },
         "llmCache": {
           "const": false,
           "description": "Always false: a cached turn would manufacture determinism the model does not have."
         },
-        "baselineSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "durationMs": { "type": "integer", "minimum": 0 },
+        "baselineSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
         "setupSkipped": {
           "type": "array",
           "description": "Setup commands that could not run. A run with skipped setup did not start from the state the task assumes.",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["command", "reason"],
+            "required": [
+              "command",
+              "reason"
+            ],
             "properties": {
-              "command": { "type": "string" },
-              "reason": { "type": "string" }
+              "command": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
             }
           }
         },
@@ -84,10 +156,33 @@
           "additionalProperties": false,
           "description": "Recorded overrides rather than forked tasks, so the same task is comparable across conditions.",
           "properties": {
-            "promptVariant": { "type": ["string", "null"] },
-            "maxTurns": { "type": ["integer", "null"] },
-            "maxRepairCycles": { "type": ["integer", "null"] },
-            "toolSubset": { "type": ["array", "null"], "items": { "type": "string" } }
+            "promptVariant": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "maxTurns": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "maxRepairCycles": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "toolSubset": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -96,19 +191,45 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Provider identity for an agent run. Required when run.runMode is agent.",
-      "required": ["id", "provider", "selectionSource", "segment", "pinning"],
+      "required": [
+        "id",
+        "provider",
+        "selectionSource",
+        "segment",
+        "pinning"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "provider": { "type": "string" },
+        "id": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
         "selectionSource": {
-          "enum": ["flag", "env", "config", "openai-key", "anthropic-key", "picker"]
+          "enum": [
+            "flag",
+            "env",
+            "config",
+            "openai-key",
+            "anthropic-key",
+            "picker"
+          ]
         },
         "segment": {
-          "enum": ["api-frontier", "api-cheap", "open-weight-hosted", "open-weight-self-hosted", "saved-login"],
+          "enum": [
+            "api-frontier",
+            "api-cheap",
+            "open-weight-hosted",
+            "open-weight-self-hosted",
+            "saved-login"
+          ],
           "description": "Segments do not share a cost column (STANDARD.md section 10)."
         },
         "pinning": {
-          "enum": ["strong", "weak"],
+          "enum": [
+            "strong",
+            "weak"
+          ],
           "description": "weak means the underlying model may change under the login; such records never enter the shared cost table."
         }
       }
@@ -117,20 +238,39 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Required when run.runMode is agent.",
-      "required": ["usd", "priceTableVersion"],
+      "required": [
+        "usd",
+        "priceTableVersion"
+      ],
       "properties": {
         "usd": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "null for self-hosted open-weight and saved-login routes. Stored alongside the price-table version so a later price change never rewrites history."
         },
-        "priceTableVersion": { "type": ["string", "null"] }
+        "priceTableVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "stats": {
       "type": "object",
       "additionalProperties": false,
       "description": "The run-end figures. Required when run.runMode is agent.",
-      "required": ["exitPath", "turnsUsed", "maxTurns", "repairCyclesUsed", "maxRepairCycles", "tokensIn", "tokensOut"],
+      "required": [
+        "exitPath",
+        "turnsUsed",
+        "maxTurns",
+        "repairCyclesUsed",
+        "maxRepairCycles",
+        "tokensIn",
+        "tokensOut"
+      ],
       "properties": {
         "exitPath": {
           "enum": [
@@ -145,17 +285,44 @@
             "cap-exceeded"
           ]
         },
-        "turnsUsed": { "type": "integer", "minimum": 0 },
-        "maxTurns": { "type": "integer", "minimum": 1 },
-        "repairCyclesUsed": { "type": "integer", "minimum": 0 },
-        "maxRepairCycles": { "type": "integer", "minimum": 0 },
-        "tokensIn": { "type": "integer", "minimum": 0 },
-        "tokensOut": { "type": "integer", "minimum": 0 },
-        "filesTouched": { "type": "array", "items": { "type": "string" } }
+        "turnsUsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxTurns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "repairCyclesUsed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxRepairCycles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokensIn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokensOut": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "filesTouched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "verdict": {
-      "enum": ["pass", "fail", "unscoreable"],
+      "enum": [
+        "pass",
+        "fail",
+        "unscoreable"
+      ],
       "description": "pass only when every required assertion passed; unscoreable when a required assertion could not be evaluated and none failed. Unscoreable runs never enter a pass rate."
     },
     "partialCredit": {
@@ -167,7 +334,9 @@
     "failureCategory": {
       "description": "Present exactly when verdict is fail. Derived deterministically; no LLM participates.",
       "oneOf": [
-        { "type": "null" },
+        {
+          "type": "null"
+        },
         {
           "enum": [
             "tool-protocol",
@@ -181,13 +350,19 @@
             "stalled",
             "commit-failed",
             "wrong-target",
-            "context-exhausted"
+            "context-exhausted",
+            "incomplete-route",
+            "router-error",
+            "route-blocked"
           ]
         }
       ]
     },
     "firstFailedRequired": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "description": "The first required assertion that did not pass, whether it failed or was unevaluable."
     },
     "assertions": {
@@ -196,14 +371,38 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "type", "status", "weight", "required", "detail"],
+        "required": [
+          "id",
+          "type",
+          "status",
+          "weight",
+          "required",
+          "detail"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "type": { "type": "string" },
-          "status": { "enum": ["pass", "fail", "unevaluable"] },
-          "weight": { "type": "number" },
-          "required": { "type": "boolean" },
-          "detail": { "type": "string", "description": "Observed value, for reading a failure without the sandbox." }
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "unevaluable"
+            ]
+          },
+          "weight": {
+            "type": "number"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Observed value, for reading a failure without the sandbox."
+          }
         }
       }
     },
@@ -223,48 +422,258 @@
         "platform"
       ],
       "properties": {
-        "schemaVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-        "suiteVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-        "taskManifestHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "fixtureSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "copperheadVersion": { "type": "string" },
-        "copperheadCommit": { "type": ["string", "null"] },
+        "schemaVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "suiteVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "taskManifestHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "fixtureSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "copperheadVersion": {
+          "type": "string"
+        },
+        "copperheadCommit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kicadCliVersion": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "null when kicad-cli was absent, in which case every verification assertion is unevaluable and the record is comparable only with other kicad-less records."
         },
-        "nodeVersion": { "type": "string" },
-        "platform": { "type": "string" }
+        "nodeVersion": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
       }
     },
     "rubric": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "additionalProperties": false,
       "description": "Present only when the fenced tier was explicitly enabled. Contributes to no headline number and no gate.",
-      "required": ["judgeModel", "promptSha256", "score"],
+      "required": [
+        "judgeModel",
+        "promptSha256",
+        "score"
+      ],
       "properties": {
-        "judgeModel": { "type": "string" },
-        "promptSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "score": { "type": "number" },
-        "rationale": { "type": ["string", "null"] }
+        "judgeModel": {
+          "type": "string"
+        },
+        "promptSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "score": {
+          "type": "number"
+        },
+        "rationale": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "artifacts": {
       "type": "object",
       "additionalProperties": false,
       "description": "Where the evidence a re-score needs was preserved. Required when run.runMode is agent; the provider-free modes re-materialize their evidence instead.",
-      "required": ["transcriptPath", "sandboxPreserved"],
+      "required": [
+        "transcriptPath",
+        "sandboxPreserved"
+      ],
       "properties": {
-        "transcriptPath": { "type": "string", "description": "Relative path to the preserved, redacted transcript." },
-        "sandboxPreserved": { "type": "boolean" },
-        "sandboxPath": { "type": ["string", "null"] }
+        "transcriptPath": {
+          "type": "string",
+          "description": "Relative path to the preserved, redacted transcript."
+        },
+        "sandboxPreserved": {
+          "type": "boolean"
+        },
+        "sandboxPath": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "router": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Present exactly when run.runMode is route: the router under test and what it did (add-router-track R3, R7).",
+      "required": [
+        "engine",
+        "version",
+        "threads",
+        "maxPasses",
+        "dsnSha256",
+        "sesSha256",
+        "jarSha256",
+        "javaMajor",
+        "outcome",
+        "written",
+        "unroutedBefore",
+        "unroutedAfter",
+        "added",
+        "introduced",
+        "wallClockMs",
+        "sandboxPath"
+      ],
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "threads": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxPasses": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "dsnSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sesSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "jarSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "javaMajor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "routed",
+            "partial",
+            "failed",
+            "unavailable",
+            "blocked"
+          ]
+        },
+        "unroutedBefore": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "unroutedAfter": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "added": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "segments",
+                "arcs",
+                "vias"
+              ],
+              "properties": {
+                "segments": {
+                  "type": "integer"
+                },
+                "arcs": {
+                  "type": "integer"
+                },
+                "vias": {
+                  "type": "integer"
+                }
+              }
+            }
+          ]
+        },
+        "introduced": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wallClockMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sandboxPath": {
+          "type": "string",
+          "description": "The preserved sandbox, repository-relative: router records re-score from it like agent records."
+        },
+        "written": {
+          "type": "boolean",
+          "description": "Whether copperhead wrote the route to the board; it refuses a route that adds a DRC finding."
+        }
       }
     }
   },
   "if": {
-    "properties": { "run": { "properties": { "runMode": { "const": "agent" } } } }
+    "properties": {
+      "run": {
+        "properties": {
+          "runMode": {
+            "const": "agent"
+          }
+        }
+      }
+    }
   },
   "then": {
-    "required": ["model", "cost", "stats", "artifacts"]
+    "required": [
+      "model",
+      "cost",
+      "stats",
+      "artifacts"
+    ]
   }
 }

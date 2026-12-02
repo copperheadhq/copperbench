@@ -26,8 +26,9 @@
 //   npm run benchmark -- --mode agent --model claude-code:claude-opus-5-5 --task do-tps5430-vout-3v3 --repeats 3
 //   npm run benchmark -- --rescore results/<date>
 
+import { jarSha256, javaMajor, routerJar, routerSubject, runRouter } from './lib/router.ts';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -62,6 +63,7 @@ import {
   nextRunIndex,
   SCHEMA_VERSION,
   SUITE_VERSION,
+  suiteVersionFor,
   taskManifestHash,
   writeRecord,
   type AgentRecordInput,
@@ -73,7 +75,7 @@ import { validateSuite } from './validate.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-type RunMode = 'noop' | 'gold' | 'agent';
+type RunMode = 'noop' | 'gold' | 'agent' | 'route';
 
 interface Task {
   id: string;
@@ -90,6 +92,12 @@ interface GoldSolution {
   moves?: Array<{ ref: string; x: number; y: number; rotation?: number }>;
   /** Files written verbatim, path relative to the sandbox. */
   files?: Record<string, string>;
+  /**
+   * Files restored byte for byte from the pristine fixture tree, path relative
+   * to it: a router task's reference solution is the human routing its start
+   * patch removed (add-router-track R2).
+   */
+  restore?: string[];
   /** Surgical in-place replacements, the shape a real edit takes. */
   replacements?: Array<{ path: string; from: string; to: string; all?: boolean }>;
   /** Transcript events installed as the run's evidence. */
@@ -187,6 +195,10 @@ function runNoop(sandbox: Sandbox, task: Task): void {
 }
 
 function runGold(sandbox: Sandbox, task: Task, gold: GoldSolution, fixture: Record<string, any>): void {
+  for (const rel of gold.restore ?? []) {
+    copyFileSync(path.join(REPO, task.manifest['fixture'].path, 'tree', rel), path.join(sandbox.dir, rel));
+  }
+
   if (gold.moves !== undefined && gold.moves.length > 0) {
     const board = path.join(sandbox.dir, fixture['artifacts']?.board as string);
     let text = readFileSync(board, 'utf8');
@@ -290,8 +302,8 @@ async function main(argv: string[]): Promise<number> {
   if (rescoreDir !== undefined) return rescore(path.resolve(REPO, rescoreDir));
 
   const mode = (arg(argv, '--mode') ?? 'noop') as RunMode;
-  if (!['noop', 'gold', 'agent'].includes(mode)) {
-    console.error(`unknown --mode ${mode}: expected noop, gold or agent`);
+  if (!['noop', 'gold', 'agent', 'route'].includes(mode)) {
+    console.error(`unknown --mode ${mode}: expected noop, gold, agent or route`);
     return 2;
   }
 
@@ -381,6 +393,17 @@ async function main(argv: string[]): Promise<number> {
     console.error('no tasks matched');
     return 1;
   }
+  if (mode === 'route') {
+    // The router track (add-router-track): only route tasks have a router run path.
+    tasks = tasks.filter((t) => t.manifest['mode'] === 'route');
+    if (tasks.length === 0) {
+      console.error('no route tasks matched');
+      return 1;
+    }
+  } else {
+    // A route task's subject is a router, never a model or a harness mode.
+    tasks = tasks.filter((t) => t.manifest['mode'] !== 'route' || mode === 'noop' || mode === 'gold');
+  }
   if (mode === 'agent') {
     // Only `do` has a run path. create and sync each drive a different
     // copperhead surface (tasks.md 6.2, 6.3), and running one through `do`
@@ -448,6 +471,12 @@ async function main(argv: string[]): Promise<number> {
           console.error('\nthe saved login reached its usage limit; stopping, since every later run would end the same way');
           return 1;
         }
+        continue;
+      }
+
+      if (mode === 'route') {
+        const outcome = await runRouteOnce({ task, fixtureDir, fixture, resultsDir, sandboxesDir, date });
+        if (outcome !== 'pass') failures += 1;
         continue;
       }
 
@@ -673,6 +702,105 @@ async function runAgentOnce(o: {
 }
 
 /**
+ * One router run of one route task (add-router-track R3): materialize,
+ * `copperhead route --write --json`, preserve, grade, record. The subject is
+ * the router copperhead drove, named from its transcript; cost is zero and
+ * the wall clock is recorded. Returns the verdict, or `harness-error` when the
+ * run left no run-end to grade.
+ */
+async function runRouteOnce(o: {
+  task: Task;
+  fixtureDir: string;
+  fixture: Record<string, any>;
+  resultsDir: string;
+  sandboxesDir: string;
+  date: string;
+  cli?: string;
+}): Promise<string> {
+  const { task, fixture } = o;
+  const caps = task.manifest['caps'];
+  const env = process.env;
+  const sandbox = materializeTask(task, o.fixtureDir, fixture);
+  try {
+    const jar = routerJar(sandbox.dir, env);
+    const stampJar = jarSha256(jar);
+    const stampJava = javaMajor(env);
+    // the subject is known only after the run; the sandbox path is keyed by it
+    const tmpLog = path.join(sandbox.dir, '..', `${path.basename(sandbox.dir)}.route.log`);
+    console.log(`\nRUN   ${task.id}  router`);
+    const run = await runRouter({ sandboxDir: sandbox.dir, cli: o.cli ?? COPPERHEAD_CLI, wallClockMs: caps.wallClockSec * 1000, logFile: tmpLog, env });
+
+    const transcript = Transcript.fromSandbox(sandbox.dir);
+    const runEnd = transcript.runEnd() as Record<string, any> | undefined;
+    const router = (transcript.of('router').at(-1) ?? {}) as Record<string, any>;
+    const engine = typeof router['engine'] === 'string' ? router['engine'] : 'unknown';
+    const version = typeof router['version'] === 'string' ? router['version'] : null;
+    const subject = routerSubject(engine, version);
+    const relDir = path.join(o.date, modelSlug(subject), task.id);
+    const repeat = nextRunIndex(o.resultsDir, relDir);
+    const keepDir = path.join(o.sandboxesDir, relDir, `run-${repeat}`);
+    if (existsSync(keepDir)) throw new Error(`a preserved sandbox already exists at ${path.relative(REPO, keepDir)}`);
+    mkdirSync(path.dirname(keepDir), { recursive: true });
+    cpSync(sandbox.dir, keepDir, { recursive: true, verbatimSymlinks: true });
+    cpSync(tmpLog, `${keepDir}.log`);
+
+    if (runEnd === undefined && !run.capExceeded) {
+      console.error(`HARNESS ERROR  ${task.id}: copperhead route exited (code ${run.exitCode}, signal ${run.signal}) without a run-end event`);
+      console.error(`  log ${path.relative(REPO, `${keepDir}.log`)}`);
+      return 'harness-error';
+    }
+    const exitPath = run.capExceeded ? 'cap-exceeded' : String(runEnd?.['exitPath'] ?? 'unknown');
+    const score = await scoreSandbox(sandbox, task, fixture, exitPath);
+    const int = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+    const record = buildRecord(REPO, {
+      taskId: task.id,
+      tier: task.manifest['tier'],
+      mode: task.manifest['mode'],
+      expectedOutcome: task.manifest['expectedOutcome'],
+      model: subject,
+      repeat,
+      fixtureId: fixture['id'],
+      fixtureSha256: fixture['sha256'],
+      taskManifestHash: taskManifestHash(task.dir),
+      baselineSha: sandbox.baselineSha,
+      runMode: 'route',
+      llmCache: false,
+      setupSkipped: sandbox.setupSkipped,
+      durationMs: run.durationMs,
+      score,
+      router: {
+        engine,
+        version,
+        threads: int(router['threads']),
+        maxPasses: int(router['maxPasses']),
+        dsnSha256: typeof router['dsnSha256'] === 'string' ? router['dsnSha256'] : null,
+        sesSha256: typeof router['sesSha256'] === 'string' ? router['sesSha256'] : null,
+        jarSha256: stampJar,
+        javaMajor: stampJava,
+        outcome: typeof router['outcome'] === 'string' ? router['outcome'] : 'failed',
+        written: runEnd?.['written'] === true,
+        unroutedBefore: int(router['unroutedBefore']),
+        unroutedAfter: int(router['unroutedAfter']),
+        added: (runEnd?.['added'] as { segments: number; arcs: number; vias: number } | null | undefined) ?? null,
+        introduced: Array.isArray(runEnd?.['introduced']) ? (runEnd!['introduced'] as string[]) : [],
+        wallClockMs: run.durationMs,
+        sandboxPath: path.relative(REPO, keepDir),
+      },
+    });
+    const written = writeRecord(o.resultsDir, record, path.join(relDir, `run-${repeat}.json`));
+    report(task, score, path.relative(REPO, written), sandbox);
+    const before = int(router['unroutedBefore']);
+    const after = int(router['unroutedAfter']);
+    console.log(
+      `  exit ${exitPath}, ${subject}, unrouted ${before ?? '?'} -> ${after ?? '?'}, ${(run.durationMs / 1000).toFixed(0)} s, sandbox ${path.relative(REPO, keepDir)}`,
+    );
+    return score.verdict;
+  } finally {
+    sandbox.cleanup();
+  }
+}
+
+/**
  * Re-score published records with no provider and no network (STANDARD.md
  * section 14). The provider-free run modes are deterministic, so reproduction
  * means re-materializing each recorded run and checking that every assertion
@@ -703,7 +831,8 @@ async function rescore(dir: string): Promise<number> {
 
     const why: string[] = [];
     if (stamp.schemaVersion !== SCHEMA_VERSION) why.push(`schemaVersion ${stamp.schemaVersion} ≠ ${SCHEMA_VERSION}`);
-    if (stamp.suiteVersion !== SUITE_VERSION) why.push(`suiteVersion ${stamp.suiteVersion} ≠ ${SUITE_VERSION}`);
+    const suite = suiteVersionFor(rec.task.mode);
+    if (stamp.suiteVersion !== suite) why.push(`suiteVersion ${stamp.suiteVersion} ≠ ${suite}`);
     if (kicadMajor(stamp.kicadCliVersion) !== kicadMajor(here)) {
       why.push(`recorded under kicad-cli ${stamp.kicadCliVersion ?? 'none'}, this environment has ${here ?? 'none'}`);
     }

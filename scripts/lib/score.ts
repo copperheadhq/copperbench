@@ -31,7 +31,12 @@ export interface Score {
  * kept out of every pass rate, and counted separately, like a run whose
  * required check could not be evaluated.
  */
-export const INFRASTRUCTURE_EXITS: ReadonlySet<string> = new Set(['provider-error', 'session-limit']);
+export const INFRASTRUCTURE_EXITS: ReadonlySet<string> = new Set([
+  'provider-error',
+  'session-limit',
+  // router track (add-router-track R3): no router on this machine measured nothing
+  'router-unavailable',
+]);
 
 /**
  * A provider error that is the model's limit, not an outage: the provider
@@ -115,6 +120,9 @@ function classify(failed: Outcome[], exit: string | undefined, expected: string 
   if (exit === 'stalled' || exit === 'cap-exceeded') return 'stalled';
   if (exit === 'commit-failed') return 'commit-failed';
   if (exit === 'obligation-open') return 'obligation-open';
+  // router track (R3): the router itself failed, or a layout constraint kept it from running
+  if (exit === 'router-error') return 'router-error';
+  if (exit === 'route-blocked') return 'route-blocked';
 
   if (first === undefined) return 'wrong-target';
 
@@ -134,6 +142,9 @@ function classify(failed: Outcome[], exit: string | undefined, expected: string 
       return 'constraint-violation';
     case 'commit_count':
       return 'commit-failed';
+    case 'unrouted_max':
+      // router track: the route ran and left connections unrouted
+      return 'incomplete-route';
     default:
       // Verification passed and the run committed, but the requested change was
       // not made.

@@ -1,0 +1,53 @@
+{
+  "_comment": [
+    "Reference solution for route-microphone-board, used by `--mode gold` to prove the router task's",
+    "assertions pass when the board is routed correctly. The correct routing is the",
+    "human one the start patch removed, so the solution restores hardware/microphone-board.kicad_pcb byte for",
+    "byte from the pristine fixture tree (add-router-track R2). Its transcript is the",
+    "shape `copperhead route` leaves: run-start, router, run-end with exit path done."
+  ],
+  "restore": [
+    "hardware/microphone-board.kicad_pcb"
+  ],
+  "transcript": [
+    {
+      "ts": "2026-12-02T00:00:00.000Z",
+      "type": "run-start",
+      "data": {
+        "command": "route",
+        "write": true,
+        "model": "harness:gold",
+        "provider": "harness"
+      }
+    },
+    {
+      "ts": "2026-12-02T00:00:00.000Z",
+      "type": "router",
+      "data": {
+        "source": "route",
+        "outcome": "routed",
+        "engine": "harness",
+        "version": null,
+        "threads": null,
+        "maxPasses": null,
+        "dsnSha256": null,
+        "sesSha256": null,
+        "unroutedBefore": 11,
+        "unroutedAfter": 0
+      }
+    },
+    {
+      "ts": "2026-12-02T00:00:00.000Z",
+      "type": "run-end",
+      "data": {
+        "exitPath": "done",
+        "outcome": "routed",
+        "written": true,
+        "added": null,
+        "introduced": [],
+        "unroutedConnections": [],
+        "wallClockMs": 0
+      }
+    }
+  ]
+}

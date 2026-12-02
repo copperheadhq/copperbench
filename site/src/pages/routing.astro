@@ -1,0 +1,142 @@
+---
+// The router track's showcase (add-router-track R6, STANDARD.md section 16):
+// per router task, the stripped start, the human routing and the router's
+// route, rendered by scripts/render-routing.ts, beside the run's figures from
+// the router table. Nothing here is hand-written data: rows come from result
+// records, images from the render script.
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+import Page from '../layouts/Page.astro';
+import { facts } from '../lib/facts';
+import { to } from '../lib/links';
+import { findRepoRoot } from '../../../scripts/lib/site-facts.ts';
+import type { RouterRow } from '../../../scripts/lib/leaderboard.ts';
+
+const at = Astro.url.pathname;
+const REPO = findRepoRoot();
+const rows = facts.leaderboard.router;
+
+// one showcase per task: its newest run under the newest router recorded
+const latest = new Map<string, RouterRow>();
+for (const r of rows) {
+  const seen = latest.get(r.taskId);
+  if (seen === undefined || r.relPath > seen.relPath) latest.set(r.taskId, r);
+}
+const showcase = [...latest.values()];
+
+const render = (task: string, view: string): string | null =>
+  existsSync(path.join(REPO, 'site', 'public', 'routing', task, `${view}.svg`)) ? to(at, `routing/${task}/${view}.svg`) : null;
+const pct = (x: number | null): string => (x === null ? '—' : `${Math.round(x * 100)}%`);
+const secs = (ms: number): string => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
+const verdictOf = (r: RouterRow): string =>
+  r.unscoreable === r.runs ? 'unscoreable' : r.passes === r.runs ? 'pass' : r.passes === 0 ? 'fail' : `${r.passes}/${r.runs} pass`;
+
+const totalTo = showcase.reduce((a, r) => a + (r.toRoute ?? 0), 0);
+const totalRouted = showcase.reduce((a, r) => a + (r.routed ?? 0), 0);
+---
+
+<Page
+  title="Routing"
+  description="The router track: copperhead's routing engine and the autorouter it drives, re-routing real open-hardware boards from scratch. No model in the loop."
+  kicker="Router track"
+>
+  <h1>Routing</h1>
+  <p class="section-lead">
+    The router track measures copperhead's routing engine and the autorouter it drives, with no model in the loop. Each task starts from
+    one of the suite's vetted fixtures with every track, via, teardrop and on-net copper shape stripped. copperhead then re-routes the
+    board, keeping the human placement, and the run is graded like any other: fully routed, no DRC finding beyond the stripped board's
+    baseline, no part moved, only the board changed. Results here never enter the model leaderboard. See
+    <a href={to(at, 'standard#16-the-router-track')}>section 16 of the standard</a>.
+  </p>
+
+  {showcase.length === 0 ? (
+    <p class="section-lead">No router runs are recorded yet.</p>
+  ) : (
+    <>
+      <section class="section" id="table">
+        <h2 class="section-title">Results</h2>
+        <p class="section-lead">
+          Completion is the router's own route: connections it routed over connections the stripped board left. A route copperhead
+          refused to write, because it adds a DRC finding, keeps its completion, and its verdict says it was not written. Across the
+          {` ${showcase.length} `}tasks, the router routed {totalRouted} of {totalTo} connections ({pct(totalTo === 0 ? null : totalRouted / totalTo)},
+          each connection counted once).
+        </p>
+        <div class="table-card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Task</th><th>Router</th><th class="right">Routed</th><th class="right">Completion</th><th>Verdict</th>
+                <th>Written</th><th>Added by the route</th><th class="right">Time</th><th>Repeats</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr>
+                  <td><a class="model" href={to(at, `tasks/${r.taskId}`)}>{r.taskId}</a></td>
+                  <td class="mono secondary">{r.engine} {r.version ?? ''}</td>
+                  <td class="right num">{r.routed ?? '—'} / {r.toRoute ?? '—'}</td>
+                  <td class="right num">{pct(r.completion)}</td>
+                  <td>{verdictOf(r)}{r.failureCategory ? <span class="muted"> · {r.failureCategory}</span> : null}</td>
+                  <td class="secondary">{r.written ? 'yes' : 'no'}</td>
+                  <td class="secondary">{r.introduced.length ? r.introduced.join(', ') : 'nothing'}</td>
+                  <td class="right num secondary">{secs(r.wallClockMs)}</td>
+                  <td class="secondary">{r.runs} · {r.deterministic ? 'identical sessions' : 'sessions differ'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">
+          Java {rows[0]?.javaMajor ?? '?'}, router jar sha256 <code>{(rows[0]?.jarSha256 ?? '').slice(0, 12)}</code>. Records with another
+          router, jar or Java version render as their own rows (section 16, comparability).
+        </p>
+      </section>
+
+      {showcase.map((r) => (
+        <section class="section" id={r.taskId}>
+          <h2 class="section-title">{r.taskId}</h2>
+          <p class="section-lead">
+            <a href={to(at, `fixtures/${r.fixtureId}`)}>{r.fixtureId}</a>: {r.engine} {r.version} routed {r.routed ?? '—'} of {r.toRoute ?? '—'} connections
+            {r.added ? ` with ${r.added.segments + r.added.arcs} track segments and ${r.added.vias} vias` : ''} in {secs(r.wallClockMs)}
+            {r.introduced.length ? `; the route adds ${r.introduced.join(', ')}, so copperhead did not write it` : r.written ? ', and copperhead wrote it' : ''}.
+            {r.failureCategory === 'router-error' ? ' The router failed on this board; there is no route to show.' : ''}
+          </p>
+          <div class="routing-views">
+            {[
+              ['start', 'Stripped start'],
+              ['human', 'Human-routed original'],
+              ['routed', `Routed by ${r.engine} ${r.version ?? ''}`],
+            ].map(([view, label]) => {
+              const src = render(r.taskId, view as string);
+              return (
+                <figure class="routing-view">
+                  {src ? <img src={src} alt={`${r.taskId}: ${label}`} loading="lazy" /> : <div class="muted">not rendered</div>}
+                  <figcaption>{label}</figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <section class="section" id="limits">
+        <h2 class="section-title">What this does not claim</h2>
+        <p class="section-lead">
+          These are routes as copperhead drives this router, under its keepouts and its refusal to write a route that adds a DRC finding:
+          not a ranking of routers in general, and not a judgment of routing quality beyond completion and DRC. Track length, via count
+          and signal integrity are shown, not scored. Copper renders are top, inner and bottom copper with front silkscreen and the board
+          edge, rendered by the reference <code>kicad-cli</code>.
+        </p>
+      </section>
+    </>
+  )}
+</Page>
+
+<style>
+  .routing-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .routing-view { margin: 0; background: #fff; border: 1px solid var(--border, #e5e5e5); border-radius: 8px; padding: 8px; }
+  .routing-view img { width: 100%; height: auto; display: block; }
+  .routing-view figcaption { font-size: 0.85em; margin-top: 6px; color: var(--muted, #666); }
+  @media (max-width: 800px) { .routing-views { grid-template-columns: 1fr; } }
+</style>
