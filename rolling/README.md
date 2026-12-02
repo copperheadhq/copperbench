@@ -46,7 +46,7 @@ They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md se
 Two notes on the Bedrock runs:
 
 - Kimi K3 ran in place of the newer Kimi K3.1, which works on Bedrock but has no published price in the AWS Price List yet, and a compat route runs only when priced.
-- Bedrock serves DeepSeek V3.2 with a 163,840-token context window. This fixture's prompt outgrew it after one turn in eight of the nine runs and after five in the ninth, so all nine fail as `context-exhausted`, the model's own limit under STANDARD.md section 7. Bedrock's error states only a lower bound on the prompt's size: the window less the 8,192 output tokens copperhead asks for.
+- Bedrock serves DeepSeek V3.2 with a 163,840-token context window. In eight of the nine runs after one turn, and in the ninth after five, the prompt plus the 8,192 output tokens copperhead asks for exceeded that window, and Bedrock refused the turn. All nine fail as `context-exhausted`, which STANDARD.md section 7 counts as the model's own limit. Bedrock's error states only a lower bound on the prompt (the window less those 8,192 tokens), so whether a smaller output request would have let a run continue is not known.
 
 ### 0.14.0-main.ab1d83c
 

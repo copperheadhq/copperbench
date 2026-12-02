@@ -185,7 +185,7 @@
     "id": "compat:us.moonshotai.kimi-k3",
     "provider": "openai-compat",
     "selectionSource": "flag",
-    "segment": "api-frontier",
+    "segment": "open-weight-hosted",
     "pinning": "strong"
   },
   "cost": {
