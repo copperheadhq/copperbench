@@ -22,7 +22,7 @@ They are append-only, the same as `results/`.
 
 ## The runs here
 
-Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Every costed record from them names `priceTableVersion` `1.3.0-test`; the saved-login records carry no cost and no table version, as on the leaderboard. That table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
+Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Every costed record from them names `priceTableVersion` `1.3.0-test`, except the Amazon Bedrock records, which name pricing.json `1.4.0`, the table that added Bedrock's prices. The saved-login records carry no cost and no table version, as on the leaderboard. The `1.3.0-test` table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
 
 ### 0.14.0-main.6fb08a6
 
@@ -32,6 +32,7 @@ Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Eve
 - gemini-4-argon and gemini-4-hydrogen on Vertex AI, with costs.
 - gpt-5.6-sol, gpt-6-astra and gpt-5.4-mini on Azure OpenAI, with costs.
 - Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the saved Claude login (`claude-code:` models), which records no cost.
+- Amazon ergo-1.0, Kimi K3, GLM 5 and DeepSeek V3.2 on Amazon Bedrock (us-east-1), through bedrock-runtime's OpenAI-compatible endpoint, with costs. MiniMax M2.5 and Mistral Large 3 are still running and will follow.
 
 The build changes only copperhead's Anthropic API and OpenAI-compatible providers, so the saved-login route runs the same copperhead code as v0.14.0, and #540 and #543 do not explain any difference between its rows here and on the leaderboard. That leaves run-to-run variation, or a change under the login: the route is weakly pinned (STANDARD.md section 10), because the model behind a saved login can change without notice.
 
@@ -41,6 +42,11 @@ The Anthropic API account ran out of credit at 09:14 UTC on 2 December, partway 
 - Sonnet's second and third `do-tps5430-vout-3v3-accepted` runs.
 
 They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, and enter no pass rate. So Fable's Anthropic API row for this build scores 5 runs and Sonnet's 7, and the runs they lost were mostly on the edit task they usually pass. Read those two rows with that in mind. The saved-login runs came later and were unaffected: their Fable and Sonnet rows score all 9 runs. More runs on this build, under a later date, would join the same rows.
+
+Two notes on the Bedrock runs:
+
+- Kimi K3 ran in place of the newer Kimi K3.1, which works on Bedrock but has no published price in the AWS Price List yet, and a compat route runs only when priced.
+- Bedrock serves DeepSeek V3.2 with a 163,840-token context window. This fixture's prompt outgrew it after one turn in eight of the nine runs and after five in the ninth, so all nine fail as `context-exhausted`, the model's own limit under STANDARD.md section 7. Bedrock's error states only a lower bound on the prompt's size: the window less the 8,192 output tokens copperhead asks for.
 
 ### 0.14.0-main.ab1d83c
 
