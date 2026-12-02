@@ -32,7 +32,7 @@ Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Eve
 - gemini-4-argon and gemini-4-hydrogen on Vertex AI, with costs.
 - gpt-5.6-sol, gpt-6-astra and gpt-5.4-mini on Azure OpenAI, with costs.
 - Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the saved Claude login (`claude-code:` models), which records no cost.
-- Amazon ergo-1.0, Kimi K3, GLM 5 and DeepSeek V3.2 on Amazon Bedrock (us-east-1), through bedrock-runtime's OpenAI-compatible endpoint, with costs. MiniMax M2.5 and Mistral Large 3 are still running and will follow.
+- Amazon ergo-1.0, Kimi K3, GLM 5, DeepSeek V3.2, MiniMax M2.5 and Mistral Large 3 on Amazon Bedrock (us-east-1), through bedrock-runtime's OpenAI-compatible endpoint, with costs.
 
 The build changes only copperhead's Anthropic API and OpenAI-compatible providers, so the saved-login route runs the same copperhead code as v0.14.0, and #540 and #543 do not explain any difference between its rows here and on the leaderboard. That leaves run-to-run variation, or a change under the login: the route is weakly pinned (STANDARD.md section 10), because the model behind a saved login can change without notice.
 
@@ -43,10 +43,12 @@ The Anthropic API account ran out of credit at 09:14 UTC on 2 December, partway 
 
 They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, and enter no pass rate. So Fable's Anthropic API row for this build scores 5 runs and Sonnet's 7, and the runs they lost were mostly on the edit task they usually pass. Read those two rows with that in mind. The saved-login runs came later and were unaffected: their Fable and Sonnet rows score all 9 runs. More runs on this build, under a later date, would join the same rows.
 
-Two notes on the Bedrock runs:
+Notes on the Bedrock runs:
 
 - Kimi K3 ran in place of the newer Kimi K3.1, which works on Bedrock but has no published price in the AWS Price List yet, and a compat route runs only when priced.
 - Bedrock serves DeepSeek V3.2 with a 163,840-token context window. In eight of the nine runs after one turn, and in the ninth after five, the prompt plus the 8,192 output tokens copperhead asks for exceeded that window, and Bedrock refused the turn. All nine fail as `context-exhausted`, which STANDARD.md section 7 counts as the model's own limit. Bedrock's error states only a lower bound on the prompt (the window less those 8,192 tokens), so whether a smaller output request would have let a run continue is not known.
+- Mistral Large 3's third `do-tps5430-vout-3v3` run ended on a Bedrock 503 error. It is recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, so that task scores two of Mistral's runs.
+- Mistral Large 3's first `do-tps5430-vout-3v3-accepted` run lost two turns to calls that hung for ten minutes each, and was stopped at the 7,200 s cap. The scorer files a run stopped at its cap as `stalled` (exit path `cap-exceeded`). A run stopped at its cap reports no token counts, so its cost is unknown, and Mistral's row shows no cost per pass. Its other eight runs cost $26.59 in all.
 
 ### 0.14.0-main.ab1d83c
 
