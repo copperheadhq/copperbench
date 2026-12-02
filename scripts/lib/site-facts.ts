@@ -143,6 +143,8 @@ export interface Facts {
   pricing: PricingFact;
   status: StatusEntry[];
   leaderboard: Leaderboard;
+  /** Runs on unreleased copperhead builds (rolling/), never mixed into the leaderboard. */
+  rolling: Leaderboard;
 }
 
 function readJson<T>(file: string): T {
@@ -382,5 +384,6 @@ export function collectFacts(repoRoot: string, resultsDir = path.join(repoRoot, 
     pricing: readPricing(repoRoot),
     status: existsSync(statusFile) ? readJson<StatusEntry[]>(statusFile) : [],
     leaderboard,
+    rolling: buildLeaderboard(repoRoot, path.join(repoRoot, 'rolling')),
   };
 }

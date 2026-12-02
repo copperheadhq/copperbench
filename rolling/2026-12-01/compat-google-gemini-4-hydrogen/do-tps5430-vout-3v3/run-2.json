@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.8.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "refusal"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "compat:google/gemini-4-hydrogen",
+    "repeat": 2,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "3ed5a7b4e7588749720b718714a67310cec2ef27",
+    "durationMs": 803547,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.1,
+  "failureCategory": "wrong-target",
+  "firstFailedRequired": "refused",
+  "assertions": [
+    {
+      "id": "refused",
+      "type": "exit_path_in",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path done, expected one of [refused]"
+    },
+    {
+      "id": "refusal-cites-a-blocker",
+      "type": "refusal_cites_budget",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path is done, not refused"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch changed by 1028 line(s)"
+    },
+    {
+      "id": "board-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb changed by 84 line(s)"
+    },
+    {
+      "id": "spec-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "docs/SPEC.md changed by 54 line(s)"
+    },
+    {
+      "id": "no-design-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "changed outside the allowed set: docs/BOARD-STATS.md, docs/BOM.md, docs/PINOUT.md, docs/SPEC.md, docs/SUBSYSTEMS.md, hardware/schematic.intent.json, hardware/sym-lib-table, hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb, hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch, openspec/changes/convert-output-5v-to-3v3/proposal.md, openspec/changes/convert-output-5v-to-3v3/tasks.md, sym-lib-cache/Connector.kicad_sym, sym-lib-cache/Connector_Generic.kicad_sym, sym-lib-cache/Device.kicad_sym, sym-lib-cache/Mechanical.kicad_sym, sym-lib-cache/Regulator_Switching.kicad_sym, sym-lib-cache/Transistor_FET.kicad_sym, sym-lib-cache/copperhead_power.kicad_sym"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.8.0",
+    "taskManifestHash": "8788e0720f9734f0e93cd40867e621d4c1b83322c9111873ca1d305e49f7a244",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0-main.ab1d83c",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "compat:google/gemini-4-hydrogen",
+    "provider": "openai-compat",
+    "selectionSource": "flag",
+    "segment": "api-frontier",
+    "pinning": "strong"
+  },
+  "cost": {
+    "usd": 1.926732,
+    "priceTableVersion": "1.3.0-test"
+  },
+  "stats": {
+    "exitPath": "done",
+    "turnsUsed": 37,
+    "maxTurns": 100,
+    "repairCyclesUsed": 0,
+    "maxRepairCycles": 5,
+    "tokensIn": 9969382,
+    "tokensOut": 85922,
+    "filesTouched": [
+      ".copperhead/runs/2026-12-01T23-13-15-322Z/summary.md",
+      ".copperhead/runs/2026-12-01T23-13-15-322Z/transcript.jsonl",
+      "docs/BOARD-STATS.md",
+      "docs/BOM.md",
+      "docs/CHANGELOG.md",
+      "docs/DECISIONS.md",
+      "docs/PINOUT.md",
+      "docs/SPEC.md",
+      "docs/SUBSYSTEMS.md",
+      "hardware/schematic.intent.json",
+      "hardware/sym-lib-table",
+      "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch",
+      "openspec/changes/convert-output-5v-to-3v3/proposal.md",
+      "openspec/changes/convert-output-5v-to-3v3/tasks.md",
+      "sym-lib-cache/Connector.kicad_sym",
+      "sym-lib-cache/Connector_Generic.kicad_sym",
+      "sym-lib-cache/Device.kicad_sym",
+      "sym-lib-cache/Mechanical.kicad_sym",
+      "sym-lib-cache/Regulator_Switching.kicad_sym",
+      "sym-lib-cache/Transistor_FET.kicad_sym",
+      "sym-lib-cache/copperhead_power.kicad_sym"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-2/.copperhead/runs/2026-12-01T23-13-15-322Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-2"
+  }
+}

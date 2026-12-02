@@ -345,7 +345,10 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
   for (const rec of records) {
     if (isHarness(rec)) continue;
     const model = rec.record.model?.id ?? rec.record.run.model;
-    const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}`;
+    // One row per build as well: the release leaderboard pins a single copperhead
+    // version, so this changes nothing there, and the rolling one (rolling/) keeps
+    // each unreleased build in its own row.
+    const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}\u0000${rec.record.comparability.copperheadVersion}`;
     byRoute.set(key, [...(byRoute.get(key) ?? []), rec]);
   }
 

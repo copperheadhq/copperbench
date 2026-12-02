@@ -329,6 +329,41 @@ describe('harnessTable', () => {
   });
 });
 
+describe('the rolling records (D31)', () => {
+  const rolling = path.join(REPO, 'rolling');
+
+  it('are schema-valid, and each names an unreleased build; results/ names only releases', () => {
+    const schema = JSON.parse(readFileSync(path.join(REPO, 'schema/result.schema.json'), 'utf8'));
+    const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
+    const recs = loadRecords(rolling);
+    expect(recs.length).toBeGreaterThan(0);
+    for (const { record, relPath } of recs) {
+      expect(validate(record), `${relPath}: ${JSON.stringify(validate.errors)}`).toBe(true);
+      expect(record.comparability.copperheadVersion, relPath).toMatch(/^\d+\.\d+\.\d+-main\.[0-9a-f]{7,}$/);
+    }
+    for (const { record, relPath } of loadRecords(path.join(REPO, 'results'))) {
+      expect(record.comparability.copperheadVersion, relPath).not.toMatch(/-main\./);
+    }
+  });
+
+  it('keep one row per model and build, and none of their rows reach the leaderboard', () => {
+    const lb = buildLeaderboard(REPO, rolling);
+    const keys = lb.overall.map((r) => `${r.model} ${r.copperheadVersions.join(',')}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const r of lb.overall) expect(r.copperheadVersions).toHaveLength(1);
+    expect(lb.overall.map((r) => r.model)).toContain('claude-opus-5-5');
+    const release = buildLeaderboard(REPO, path.join(REPO, 'results'));
+    for (const r of release.overall) expect(r.copperheadVersions.every((v) => !v.includes('-main.'))).toBe(true);
+    expect(release.overall.map((r) => r.model)).not.toContain('claude-opus-5-5');
+  });
+
+  it('are exposed to the site apart from the leaderboard', () => {
+    const facts = collectFacts(REPO);
+    expect(facts.rolling.overall.length).toBeGreaterThan(0);
+    expect(facts.leaderboard.overall.some((r) => r.copperheadVersions.some((v) => v.includes('-main.')))).toBe(false);
+  });
+});
+
 describe('the checked-in records', () => {
   it('names why a route records no cost, from its price entry, and only for such a route', () => {
     const lb = buildLeaderboard(REPO, path.join(REPO, 'results'));
