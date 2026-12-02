@@ -242,7 +242,7 @@ The patterns are deliberately broad in the same way copperhead's are: losing a f
 
 **Use the baseline-relative verification assertions on real fixtures.** A real board in a bare checkout carries violations it cannot resolve, and not only warnings. Library resolution accounts for the warnings; the errors come from elsewhere, chiefly geometry rules that KiCad tightened after the board was laid out. A measured sweep of 19 board configurations found every real board except the smallest carrying at least one baseline DRC error under the reference CLI ([fixtures/FIXTURES.md](fixtures/FIXTURES.md) section 8.2). `erc_clean` and `drc_clean` are therefore unachievable on a real fixture and would fail every task for reasons unrelated to the model.
 
-`erc_no_new_violations` and `drc_no_new_violations` compare the post-run report against the fixture's recorded baseline, by violation type and count, and pass when nothing new appears; both take a `severity` argument defaulting to `error` and above. Because the baseline enumerates its errors rather than asserting there are none, a pre-existing error stays distinguishable from an agent-introduced one, and an agent that adds an error type absent from the record — or exceeds a recorded count — still fails. The strict forms remain correct for synthetic fixtures. See [fixtures/FIXTURES.md](fixtures/FIXTURES.md) section 5.
+`erc_no_new_violations` and `drc_no_new_violations` compare the post-run report against the fixture's recorded baseline, by violation type and count, and pass when nothing new appears; both take a `severity` argument defaulting to `error` and above. Because the baseline enumerates its errors rather than asserting there are none, a pre-existing error stays distinguishable from an agent-introduced one, and an agent that adds an error type absent from the record, or exceeds a recorded count, still fails. The strict forms remain correct for synthetic fixtures. See [fixtures/FIXTURES.md](fixtures/FIXTURES.md) section 5.
 
 ---
 
@@ -291,7 +291,7 @@ Records merge into a shared table only when `schemaVersion`, `suiteVersion`, tas
 
 ### 9.1 Reference environment
 
-Published comparisons state the reference environment: `kicad-cli` version, Node version, OS, and the copperhead commit. A result produced elsewhere is still valid evidence about that environment; it is simply not comparable to a table built on another one.
+Published comparisons state the reference environment: `kicad-cli` version, Node version, OS, and the copperhead commit. A result produced elsewhere is still valid evidence about that environment; it is not comparable to a table built on another one.
 
 ---
 
@@ -305,7 +305,7 @@ Providers are segmented by accounting fidelity, and the segments do not share a 
 | --- | --- | --- |
 | Direct API (Anthropic, OpenAI), frontier and cheap tiers | Exact, from the price table | Strong: exact model id |
 | Open-weight, hosted endpoint | From the endpoint's price entry | Strong if the endpoint pins a revision |
-| Open-weight, self-hosted | `null`, tokens retained | Strong, but the honest cost unit is GPU-hours |
+| Open-weight, self-hosted | `null`, tokens retained | Strong, but the appropriate cost unit is GPU-hours |
 | Saved-login CLI (`codex`, `claude-code`, `cursor`) | `null`, `pinning: weak` | Weak: the underlying model may change under the login |
 
 Mixing weakly pinned, uncosted routes into a shared USD column would be the most misleading table this benchmark could produce. They get their own table with the caveat stated inline.
@@ -331,7 +331,7 @@ Every failed run is classified into exactly one category, derived deterministica
 | `commit-failed` | The final commit failed |
 | `wrong-target` | Verification passed and the run committed, but the requested change was not made |
 
-`wrong-target` is the category that matters most and is easiest to lose. A run that passes ERC, passes DRC, and commits cleanly while having done the wrong thing looks like a success from every angle except the end-state assertion. Keeping it distinct from `repair-exhausted` and `turn-budget` is what keeps the report honest about capability rather than plumbing.
+`wrong-target` is the category that matters most and is easiest to lose. A run that passes ERC, passes DRC, and commits cleanly while having done the wrong thing looks like a success from every angle except the end-state assertion. Keeping it distinct from `repair-exhausted` and `turn-budget` is what lets the report separate model capability from harness failures.
 
 **The work queue.** The aggregate report ranks categories by frequency multiplied by mean run cost and lists, per category, the tasks and models where it occurs. That ranking is the prompt and tooling backlog: it says what to fix next and roughly what fixing it is worth.
 
@@ -370,7 +370,7 @@ results/<date>/<model>/<task-id>/run-<n>.json
 
 Records are **append-only**: never edited after write. Each is self-describing enough to interpret and re-score in isolation (schema: `schema/result.schema.json`).
 
-Before any artifact is written under `results/`, it is scanned against the credential pattern set (section 6.1). A match **hard-fails the run**; it is not scrubbed silently. AC-4.1 already covers transcripts at write time, but only for the patterns copperhead knows, so this scan is the backstop rather than a duplicate — and benchmark output is the surface most likely to be published.
+Before any artifact is written under `results/`, it is scanned against the credential pattern set (section 6.1). A match **hard-fails the run**; it is not scrubbed silently. AC-4.1 already covers transcripts at write time, but only for the patterns copperhead knows, so this scan is the backstop rather than a duplicate, and benchmark output is the surface most likely to be published.
 
 `LEADERBOARD.md` is **generated** from those records, carries generated-file markers, and states the suite version, snapshot date, and record count it summarizes. A check fails when the committed file differs from a regeneration from the committed records. The product treats a doc disagreeing with its source as a build failure; the repository's own claims get the same treatment.
 

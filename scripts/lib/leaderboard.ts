@@ -251,6 +251,15 @@ export interface Row {
    * is 1 rests on a single run of some task (STANDARD.md section 8).
    */
   minRunsPerTask: number;
+  /**
+   * Pass rate of each repeat, in run order (STANDARD.md section 8): entry i is
+   * the share of tasks whose (i+1)th scoreable run passed, over the tasks that
+   * have one. Their range is the spread; their mean weighting differs from
+   * strictPassRate only where a task has fewer scoreable runs than another.
+   */
+  repeatRates: number[];
+  /** pass^k: the share of tasks that passed every scoreable run; null when nothing was scoreable. */
+  passAllRepeats: number | null;
 }
 
 function segmentOf(rec: LoadedRecord): Segment | null {
@@ -289,6 +298,47 @@ function mean(xs: number[]): number | null {
   return xs.length === 0 ? null : xs.reduce((a, x) => a + x, 0) / xs.length;
 }
 
+/**
+ * pass@1 per repeat and pass^k over scoreable runs (STANDARD.md section 8).
+ *
+ * A repeat is a run's ordinal within its task, ordered by results date and
+ * then repeat index, because the index restarts in each dated directory. An
+ * unscoreable run is no repeat: it measured the provider, not the model.
+ */
+function repeatsOf(scored: LoadedRecord[]): { rates: number[]; passAll: number | null } {
+  const byTask = new Map<string, LoadedRecord[]>();
+  for (const r of scored) byTask.set(r.record.task.id, [...(byTask.get(r.record.task.id) ?? []), r]);
+  const runs = [...byTask.values()].map((rs) =>
+    rs
+      .sort((a, b) => a.date.localeCompare(b.date) || a.record.run.repeat - b.record.run.repeat || a.relPath.localeCompare(b.relPath))
+      .map((r) => r.record.verdict === 'pass'),
+  );
+  const rates: number[] = [];
+  for (let i = 0; i < Math.max(0, ...runs.map((r) => r.length)); i++) {
+    const at = runs.filter((r) => r.length > i).map((r) => r[i]);
+    rates.push(at.filter(Boolean).length / at.length);
+  }
+  return { rates, passAll: runs.length === 0 ? null : runs.filter((r) => r.every(Boolean)).length / runs.length };
+}
+
+/** A per-run quantity where less is better, for plotting pass rate against it. */
+export type Burden = 'costPerPass' | 'meanTokensOut' | 'meanDurationMs';
+
+/**
+ * The rows no other row beats on both pass rate and `burden`: nothing passes
+ * more often for less. With cost per pass, the two headline numbers, this is
+ * the cost frontier. Only rows with both values take part, so a row whose
+ * burden is unknown is never on, or off, the frontier. Least burden first.
+ */
+export function frontier(rows: Row[], burden: Burden = 'costPerPass'): Row[] {
+  const known = rows
+    .filter((r) => r[burden] !== null && r.strictPassRate !== null)
+    .sort((a, b) => (a[burden] as number) - (b[burden] as number) || (b.strictPassRate as number) - (a.strictPassRate as number));
+  const front: Row[] = [];
+  for (const r of known) if (front.length === 0 || (r.strictPassRate as number) > (front.at(-1)?.strictPassRate ?? -1)) front.push(r);
+  return front;
+}
+
 function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
   const byRoute = new Map<string, LoadedRecord[]>();
   for (const rec of records) {
@@ -315,6 +365,7 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
     const tokensOut = scored.map((r) => r.record.stats?.tokensOut).filter((t): t is number => typeof t === 'number');
     const perTask = new Map<string, number>();
     for (const r of recs) perTask.set(r.record.task.id, (perTask.get(r.record.task.id) ?? 0) + 1);
+    const repeats = repeatsOf(scored);
 
     rows.push({
       model,
@@ -338,6 +389,8 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
       meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
       meanTokensOut: mean(tokensOut),
       minRunsPerTask: Math.min(...perTask.values()),
+      repeatRates: repeats.rates,
+      passAllRepeats: repeats.passAll,
     });
   }
 

@@ -15,7 +15,7 @@ Two things were deliberately not copied. `footprints.pretty/3d/` holds 388 KB of
 
 It is the first fixture in copperbench designed by an individual rather than an organization, and that is the point of including it.
 
-Antmicro's boards are house-style: consistent net naming, vendor libraries, a design review behind them. The Open Lighting Project's board is community-maintained. This one is one person's work, and it carries the marks — 193 off-grid wire endpoints, a symbol library with a `.bak` file next to it upstream, board and schematic metadata that have drifted apart in 84 places. None of that makes it a bad design; it is a real, working, manufactured RF module with a matched antenna. It makes it a *representative* design, and a benchmark drawn only from organizationally-produced boards would never test an agent against it.
+Antmicro's boards are house-style: consistent net naming, vendor libraries, a design review behind them. The Open Lighting Project's board is community-maintained. This one is one person's work, and it carries the marks: 193 off-grid wire endpoints, a symbol library with a `.bak` file next to it upstream, board and schematic metadata that have drifted apart in 84 places. None of that makes it a bad design; it is a real, working, manufactured RF module with a matched antenna. It makes it a *representative* design, and a benchmark drawn only from organizationally-produced boards would never test an agent against it.
 
 It also sits at a useful scale. At 67 components on one sheet it is five times the microphone board and still comprehensible, which is what the medium tier is for even though it is single-sheet rather than hierarchical.
 
@@ -38,7 +38,7 @@ The 193 `endpoint_off_grid` warnings are worth keeping rather than regretting. T
 
 ## Scale, and what it does to a surgicality bound
 
-The schematic is 19,991 lines; the board is 26,468. A minimal correct edit here — renaming a net, adding a decoupling capacitor — is on the order of ten to thirty lines. A bound near 1 percent is roughly 200 lines: an order of magnitude of headroom for a clumsy-but-correct run, and still nowhere near the cost of regenerating a 67-component sheet. AC-3.7's nominal 5 percent would permit 1,000 lines and is not a constraint at this scale.
+The schematic is 19,991 lines; the board is 26,468. A minimal correct edit here (renaming a net, adding a decoupling capacitor) is on the order of ten to thirty lines. A bound near 1 percent is roughly 200 lines: an order of magnitude of headroom for a clumsy-but-correct run, and still nowhere near the cost of regenerating a 67-component sheet. AC-3.7's nominal 5 percent would permit 1,000 lines and is not a constraint at this scale.
 
 ## Verifying this fixture
 

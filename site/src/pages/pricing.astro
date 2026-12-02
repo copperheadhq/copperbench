@@ -41,7 +41,7 @@ const price = (x: number | null) => (x === null ? 'unset' : `$${x}`);
 
   <section class="section" id="models">
     <h2 class="section-title">Costed routes</h2>
-    <p class="section-lead">{plural(p.models.length, 'entry')}. A null price means the price isn't known, not that it's free. A run on such an entry reports a null cost.</p>
+    <p class="section-lead">{plural(p.models.length, 'entry')}. A null price means the price is unknown, and runs on that entry record a null cost rather than zero.</p>
     <div class="table-card">
       <table class="table">
         <thead><tr><th>Model</th><th>Segment</th><th>Pinning</th><th class="right">Input</th><th class="right">Output</th><th class="right">Cache read</th><th class="right">Cache write</th></tr></thead>

@@ -1,0 +1,349 @@
+---
+// Pass rate against what a run costs, after the leaderboard table, in the
+// shape EEBench uses: one point per row, a switch beneath for what the x-axis
+// measures, and the best corner at the top right, so the axis runs from more
+// on the left to less on the right.
+//
+// Three measures, each where less is better: cost per pass (with pass rate,
+// the standard's two headline numbers), output tokens per run and time per
+// run. Cost is the default. Turns are not offered: a subscription CLI reports
+// a whole session as one turn while an API route counts every call, so the
+// same number would mean different things on different routes.
+//
+// Every axis is logarithmic, since each measure spans more than a decade
+// across the rows, and the pass-rate axis runs from 0 to 100 percent, so a
+// gap of one run looks like one. A dashed line marks the frontier of rows
+// nothing beats on both. A row without a value for the measure is named
+// beneath the plot with the reason, never drawn at zero: an uncosted route is
+// unknown, not free (STANDARD.md section 10).
+//
+// Labels are placed here, not by the browser: each tries positions around its
+// point and takes the first that overlaps no other label or point. Colour is
+// the model's maker, and the top three ranks carry their number.
+import { frontier, type Burden, type Row } from '../../../scripts/lib/leaderboard.ts';
+import { costGap, labels, pct, route, usd, vendorOf, VENDOR_NAME, type Vendor } from '../lib/board';
+import { plural } from '../lib/facts';
+
+interface Props {
+  rows: Row[];
+  id: string;
+}
+const { rows, id } = Astro.props;
+
+const names = labels(rows);
+const rankOf = (i: number) => rows.findIndex((x) => x.strictPassRate === rows[i]?.strictPassRate) + 1;
+const ticksY = [0, 0.25, 0.5, 0.75, 1];
+// The pass-rate axis reaches past 100 percent, unlabelled, so a model at the
+// top is not pressed against the edge and its label has room above it.
+const YMAX = 112;
+const yOf = (rate: number) => (rate * 100 * 100) / YMAX;
+
+const tokens = (n: number) => (n >= 1000 ? `${+(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${Math.round(n)}`);
+const time = (ms: number) =>
+  ms < 60_000 ? `${Math.round(ms / 1000)} s` : ms < 3_600_000 ? `${+(ms / 60_000).toFixed(ms < 600_000 ? 1 : 0)} min` : `${+(ms / 3_600_000).toFixed(1)} h`;
+const decades = (from: number, to: number) => {
+  const out: number[] = [];
+  for (let e = from; e <= to; e++) for (const m of [1, 2, 5]) out.push(m * 10 ** e);
+  return out;
+};
+
+interface Measure {
+  key: Burden;
+  tab: string;
+  axis: string;
+  candidates: number[];
+  major: (v: number) => boolean;
+  tick: (v: number) => string;
+  value: (v: number) => string;
+  gap: (r: Row) => string;
+}
+const MEASURES: Measure[] = [
+  {
+    key: 'costPerPass',
+    tab: 'Cost',
+    axis: 'Cost per pass, log scale',
+    candidates: decades(-3, 4),
+    major: (v) => Number.isInteger(+Math.log10(v).toFixed(9)),
+    tick: (v) => (v < 1 ? `$${v.toFixed(v < 0.01 ? 3 : 2)}` : `$${+v.toFixed(0)}`),
+    value: (v) => `${usd(v)} per pass`,
+    gap: costGap,
+  },
+  {
+    key: 'meanTokensOut',
+    tab: 'Tokens',
+    axis: 'Output tokens per run, log scale',
+    candidates: decades(1, 8),
+    major: (v) => Number.isInteger(+Math.log10(v).toFixed(9)),
+    tick: tokens,
+    value: (v) => `${tokens(v)} output tokens a run`,
+    gap: () => 'with no output tokens recorded',
+  },
+  {
+    key: 'meanDurationMs',
+    tab: 'Time',
+    axis: 'Time per run, log scale',
+    candidates: [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400].map((s) => s * 1000),
+    major: (ms) => [10_000, 60_000, 600_000, 3_600_000].includes(ms),
+    tick: time,
+    value: (v) => `${time(v)} a run`,
+    gap: () => 'with no duration recorded',
+  },
+];
+
+// Label placement works in pixels of a nominal plot, and the plot scales
+// with the card, so one placement cannot serve every width. Each view is
+// placed twice, for the narrowest plot in each width band, and a container
+// query on the view shows the set for its actual width; planning for the
+// narrowest width in a band only spreads labels further apart at the wider
+// ones. Narrower still, as on a phone, ten names cannot sit beside their
+// points, so every dot carries its leaderboard rank and a key beneath the
+// plot names them.
+interface Size {
+  key: 'm' | 'l';
+  W: number;
+  H: number;
+  ch: number; // mean advance of one character of the label face, px
+  lh: number;
+}
+const SIZES: Size[] = [
+  { key: 'm', W: 430, H: 224, ch: 6.9, lh: 14 },
+  { key: 'l', W: 700, H: 284, ch: 6.9, lh: 14 },
+];
+const R = 8;
+
+type Anchor = 'start' | 'middle' | 'end';
+type Box = { x0: number; x1: number; y0: number; y1: number };
+type Spot = { dx: number; dy: number; anchor: Anchor } | null;
+const hit = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * Where each point's label goes on a plot of the given size, or null for a
+ * label with no clear position: on a crowded small plot a name is left to the
+ * point's title rather than printed over another. Labels never cover another
+ * label or point, and avoid the frontier's segments too. Ranked points choose
+ * first, then the frontier, then the rest from the top; any label may cross
+ * the frontier as a last resort, since a dashed line under a name costs less
+ * than a point with none.
+ */
+function place(points: Array<{ name: string; x: number; y: number; front: boolean; rank: number | null }>, size: Size): Spot[] {
+  const { W, H, ch, lh } = size;
+  const at = (p: { x: number; y: number }) => [(p.x / 100) * W, (1 - p.y / 100) * H] as const;
+  const dots: Box[] = points.map((p) => {
+    const [px, py] = at(p);
+    return { x0: px - R, x1: px + R, y0: py - R, y1: py + R };
+  });
+  const steps = points.filter((p) => p.front).sort((a, b) => b.x - a.x);
+  const line: Box[] = steps.slice(1).flatMap((p, k) => {
+    const [x0, y1] = at(p);
+    const [x1, y0] = at(steps[k]!);
+    return [
+      { x0, x1, y0: y0 - 1, y1: y0 + 1 },
+      { x0: x0 - 1, x1: x0 + 1, y0: y1, y1: y0 },
+    ];
+  });
+  const taken: Box[] = [];
+  const spots: Spot[] = points.map(() => null);
+  // The ranked points choose first, then the frontier, then the rest from the top.
+  const order = points
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (a.p.rank ?? 9) - (b.p.rank ?? 9) || Number(b.p.front) - Number(a.p.front) || b.p.y - a.p.y || b.p.x - a.p.x);
+  for (const { p, i } of order) {
+    const [px, py] = at(p);
+    const w = p.name.length * ch;
+    // Beside the point first; then one line further out, but only centred
+    // straight above or below it, since a label pushed out to one side ends up
+    // nearer a neighbour than its own point.
+    const v = R + 4 + lh / 2;
+    const ring = (k: number): Array<NonNullable<Spot>> =>
+      k === 1
+        ? [
+            { dx: 0, dy: -v, anchor: 'middle' },
+            { dx: R + 6, dy: 0, anchor: 'start' },
+            { dx: -(R + 6), dy: 0, anchor: 'end' },
+            { dx: 0, dy: v, anchor: 'middle' },
+            { dx: R + 2, dy: -(R + 2 + lh / 2), anchor: 'start' },
+            { dx: -(R + 2), dy: -(R + 2 + lh / 2), anchor: 'end' },
+            { dx: R + 2, dy: R + 2 + lh / 2, anchor: 'start' },
+            { dx: -(R + 2), dy: R + 2 + lh / 2, anchor: 'end' },
+          ]
+        : [
+            { dx: 0, dy: -(v + lh + 2), anchor: 'middle' },
+            { dx: 0, dy: v + lh + 2, anchor: 'middle' },
+          ];
+    const boxOf = (o: NonNullable<Spot>): Box => {
+      const cx = px + o.dx;
+      const x0 = o.anchor === 'start' ? cx : o.anchor === 'end' ? cx - w : cx - w / 2;
+      // Padded, so neighbouring labels keep a visible gap.
+      return { x0: x0 - 5, x1: x0 + w + 5, y0: py + o.dy - lh / 2 - 1, y1: py + o.dy + lh / 2 + 1 };
+    };
+    const inside = (b: Box) => b.x0 >= -36 && b.x1 <= W + 4 && b.y0 >= 0 && b.y1 <= H;
+    // Distance from a label's box to a point's centre; the label must sit
+    // nearer its own point than any other, or it reads as naming that one.
+    const gap = (b: Box, d: Box) => {
+      const cx = (d.x0 + d.x1) / 2;
+      const cy = (d.y0 + d.y1) / 2;
+      return Math.hypot(Math.max(b.x0 - cx, 0, cx - b.x1), Math.max(b.y0 - cy, 0, cy - b.y1));
+    };
+    const ownNearest = (b: Box) => dots.every((d, j) => j === i || gap(b, d) >= gap(b, dots[i]!) + 2);
+    const free = (b: Box) => !taken.some((t) => hit(t, b)) && !dots.some((d, j) => j !== i && hit(d, b)) && ownNearest(b);
+    const clear = (b: Box) => free(b) && !line.some((l) => hit(l, b));
+    // Never further than the second ring: a name set far from its point reads
+    // as naming whichever point it lands beside.
+    const options = [...ring(1), ...ring(2)];
+    const best =
+      options.find((o) => inside(boxOf(o)) && clear(boxOf(o))) ??
+      options.find((o) => inside(boxOf(o)) && free(boxOf(o)));
+    if (best === undefined) continue;
+    spots[i] = best;
+    taken.push(boxOf(best));
+  }
+  return spots;
+}
+
+function layout(m: Measure) {
+  const known = rows
+    .map((r, i) => ({ r, i, v: r[m.key] }))
+    .filter((x): x is { r: Row & { strictPassRate: number }; i: number; v: number } => x.v !== null && x.r.strictPassRate !== null);
+  if (known.length < 2) return null;
+  const vs = known.map((k) => k.v);
+  const min = Math.min(...vs);
+  const max = Math.max(...vs);
+  const lo = [...m.candidates].reverse().find((c) => c <= min / 1.15) ?? m.candidates[0]!;
+  const hi = m.candidates.find((c) => c >= max * 1.15) ?? m.candidates.at(-1)!;
+  // Reversed: the most on the left, the least on the right.
+  const xOf = (v: number) => ((Math.log10(hi) - Math.log10(v)) / (Math.log10(hi) - Math.log10(lo))) * 100;
+  const ticks = m.candidates.filter((c) => c >= lo && c <= hi).map((c) => ({ x: xOf(c), label: m.tick(c), major: m.major(c) }));
+
+  const front = new Set(frontier(rows, m.key));
+  const points = known.map(({ r, i, v }) => {
+    const rank = rankOf(i);
+    return {
+      name: names[i] ?? r.model,
+      x: xOf(v),
+      y: yOf(r.strictPassRate),
+      vendor: vendorOf(r.model) as Vendor,
+      rank: rank <= 3 ? rank : null,
+      place: rank,
+      front: front.has(r),
+      title: `${r.model} (${route(r.segment)}): ${pct(r.strictPassRate)}% of ${plural(r.passes + r.fails, 'scoreable run')} passed; ${m.value(v)}`,
+    };
+  });
+
+  // The frontier runs from the least burden (right) leftwards, stepping up.
+  const stairs = points
+    .filter((p) => p.front)
+    .sort((a, b) => b.x - a.x)
+    .map((p, i) => (i === 0 ? `M ${p.x} ${100 - p.y}` : `H ${p.x} V ${100 - p.y}`))
+    .join(' ');
+  const labels = SIZES.map((size) => ({ size: size.key, spots: place(points, size) }));
+
+  const missing = new Map<string, string[]>();
+  rows.forEach((r, i) => {
+    if (r.strictPassRate === null || r[m.key] !== null) return;
+    missing.set(m.gap(r), [...(missing.get(m.gap(r)) ?? []), names[i] ?? r.model]);
+  });
+  return { ticks, points, stairs, labels, missing };
+}
+
+const views = MEASURES.flatMap((m) => {
+  const plot = layout(m);
+  return plot === null ? [] : [{ m, plot }];
+});
+const vendors = [...new Set(rows.filter((r) => r.strictPassRate !== null).map((r) => vendorOf(r.model)))].sort();
+const at = (v: number) => `${v.toFixed(2)}%`;
+---
+
+{views.length > 0 && (
+  <figure class="chart" data-chart aria-labelledby={`chart-title-${id}`}>
+    <figcaption class="chart-head">
+      <span class="chart-title" id={`chart-title-${id}`}>Pass rate against what a run costs</span>
+      <span class="chart-legend">
+        {vendors.map((v) => <span><i class={`key key-vendor vendor-${v}`}></i>{VENDOR_NAME[v]}</span>)}
+        <span><i class="key key-front"></i>frontier</span>
+        <span class="chart-hint">better ↗</span>
+      </span>
+    </figcaption>
+
+    <div class="chart-views">
+    {views.map(({ m, plot }, vi) => (
+      <div class="chart-view" id={`chart-${id}-${m.key}`} role="tabpanel" hidden={vi !== 0}>
+        {/* One line in every view, so switching measure moves nothing; names are in each group's title. */}
+        <p class="chart-note">
+          {plot.missing.size === 0 ? (
+            <>All {plural(plot.points.length, 'model')} plotted.</>
+          ) : (
+            <>
+              {plural([...plot.missing.values()].flat().length, 'model')} not plotted:{' '}
+              {[...plot.missing.entries()].map(([why, who], i) => (
+                <>{i > 0 && '; '}<span class="why" title={who.join(', ')}>{who.length} {why}</span></>
+              ))}.
+            </>
+          )}
+        </p>
+        <div class="cost-plot">
+          <div class="cost-y" aria-hidden="true">
+            {ticksY.map((t) => <span style={`bottom: ${at(yOf(t))}`}>{t * 100}%</span>)}
+          </div>
+          <div class="cost-area">
+            {ticksY.map((t) => <i class="grid-y" style={`bottom: ${at(yOf(t))}`}></i>)}
+            {plot.ticks.map((t) => <i class:list={['grid-x', { major: t.major }]} style={`left: ${at(t.x)}`}></i>)}
+            <svg class="frontier" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <path d={plot.stairs} vector-effect="non-scaling-stroke" />
+            </svg>
+            {plot.points.map((p, i) => (
+              <span
+                class:list={['point', `vendor-${p.vendor}`, { ranked: p.rank !== null }]}
+                style={`left: ${at(p.x)}; bottom: ${at(p.y)}`}
+                title={p.title}
+                data-i={i}
+              ><span class="n">{p.place}</span></span>
+            ))}
+            {plot.labels.map(({ size, spots }) =>
+              spots.map((spot, i) => spot && (
+                <span
+                  class:list={['point-label', `size-${size}`, spot.anchor]}
+                  style={`left: ${at(plot.points[i]!.x)}; bottom: ${at(plot.points[i]!.y)}; --dx: ${spot.dx}px; --dy: ${spot.dy}px`}
+                  data-i={i}
+                  aria-hidden="true"
+                >{plot.points[i]!.name}</span>
+              )),
+            )}
+          </div>
+          <div class="cost-x" aria-hidden="true">
+            {plot.ticks.map((t) => <span class:list={{ minor: !t.major }} style={`left: ${at(t.x)}`}>{t.label}</span>)}
+          </div>
+          <div class="cost-x-title">{m.axis}</div>
+        </div>
+        <ol class="chart-key" aria-label="Models by rank">
+          {plot.points
+            .map((p, i) => ({ p, i }))
+            .sort((a, b) => a.p.place - b.p.place || a.i - b.i)
+            .map(({ p, i }) => (
+              <li data-i={i}><span class={`key-dot vendor-${p.vendor}`}>{p.place}</span>{p.name}</li>
+            ))}
+        </ol>
+      </div>
+    ))}
+    </div>
+
+    {views.length > 1 && (
+      <div class="chart-switch" role="tablist" aria-label="Plot pass rate against">
+        {views.map(({ m }, vi) => (
+          <button role="tab" aria-selected={vi === 0 ? 'true' : 'false'} aria-controls={`chart-${id}-${m.key}`}>{m.tab}</button>
+        ))}
+      </div>
+    )}
+  </figure>
+)}
+
+<script>
+  for (const chart of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+    const tabs = Array.from(chart.querySelectorAll<HTMLButtonElement>('.chart-switch [role="tab"]'));
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
+        for (const v of chart.querySelectorAll<HTMLElement>('.chart-view')) v.hidden = v.id !== tab.getAttribute('aria-controls');
+      });
+    }
+  }
+</script>

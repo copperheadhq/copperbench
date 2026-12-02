@@ -16,6 +16,10 @@ site/public/og.png
 .sandboxes/
 tmp/
 
+# Playwright output from `npm run test:ui`: failure screenshots, traces, the HTML report.
+test-results/
+playwright-report/
+
 # LaTeX build artifacts. paper/generated/ IS committed: it is the evidence
 # binding, and a reader must see what the prose was compiled against.
 paper/*.aux

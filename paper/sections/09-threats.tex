@@ -3,7 +3,7 @@
 
 \paragraph{The oracle is incomplete.} Passing electrical and design rule checks, and agreeing with the project's own documents, establishes that a design is legal and internally consistent. It does not establish that the board can be manufactured, that the part selection is sound, that the layout is good, or that the design meets any requirement not encoded as a recorded budget or an assertion. No result here should be read as a fabrication-readiness claim.
 
-\paragraph{Intent is authored, not harvested.} Unlike a software benchmark that inherits an oracle from a repository's tests, our end-state assertions are written by us. A task's assertions are an interpretation of the request. We constrain that interpretation with a closed vocabulary and publish every assertion, which makes disagreement possible rather than impossible, but it does not make the interpretation neutral.
+\paragraph{Intent is authored, not harvested.} Unlike a software benchmark that inherits an oracle from a repository's tests, our end-state assertions are written by us. A task's assertions are an interpretation of the request. We constrain that interpretation with a closed vocabulary and publish every assertion, so a reader can check and dispute it, but that does not make the interpretation neutral.
 
 \paragraph{Contamination.} The fixtures, briefs, and this document are public and will appear in training data. We measure rather than assume the effect: mutated variants preserve required reasoning while defeating recall, and the variant gap is reported per model. The mitigation is partial. A transform we designed may be inverted by a model that has seen the transform described here.
 
@@ -13,7 +13,7 @@
 
 \paragraph{Results are conditioned on one harness.} Every score is a score for a model inside copperhead's prompts, tools, and gates. A model that scores poorly here may do well elsewhere, and improvements to the harness will move every model's score. Comparisons across suite versions are segregated for this reason.
 
-\paragraph{Cost figures are not fully commensurable.} Exact for direct API models, endpoint-dependent for hosted open-weight models, absent for self-hosted and saved-login routes. Cost per passing task is comparable within a segment and should not be read across segments.
+\paragraph{Cost figures are not fully commensurable.} Exact for direct API models, endpoint-dependent for hosted open-weight models, absent for self-hosted and saved-login routes. Cost per passing task is comparable within a segment and should not be read across segments. Gemini models on Vertex AI are priced but carry no cost in this revision: Vertex reports thinking tokens outside the completion-token count while billing them as output, and the copperhead release used here counts only completion tokens, so any cost computed from its counts would be too low. Their reported output tokens also exclude thinking.
 
 \paragraph{Tier assignment is a judgment.} Difficulty tiers reflect how much a task requires an agent to hold at once, assigned by us. They are a reporting convenience, not a measured quantity, and a reader who disagrees with a tier assignment can recompute the tables from the released records with a different grouping.
 
@@ -23,4 +23,4 @@
 
 \paragraph{Fixtures carry baseline warnings.} Real boards in a bare checkout cannot resolve their vendor libraries, so verification is asserted relative to a recorded baseline rather than absolutely. This is necessary but weakens the oracle at warning severity: a run that introduces a new warning of a type already present in the baseline is not distinguished from one that introduces none. Error-severity violations, unconnected items, and schematic parity are unaffected, since fixtures with any of those at baseline are rejected.
 
-\paragraph{Scope of the suite.} The current suite emphasizes edits to existing projects and a small number of end-to-end pipeline tasks. Layout quality, thermal and signal-integrity reasoning, multi-board systems, and manufacturability are not represented.
+\paragraph{Scope of the suite.} The current suite consists of edits to existing projects, including component placement and routing on one board. Agent runs of create-mode and sync-mode tasks are not yet supported. Layout quality beyond what the assertions check, thermal and signal-integrity reasoning, multi-board systems, and manufacturability are not represented.

@@ -13,6 +13,7 @@ import {
   aggregate,
   aggregateOverall,
   buildLeaderboard,
+  frontier,
   harnessTable,
   segregate,
   suiteReference,
@@ -42,12 +43,15 @@ interface Overrides {
   kicad?: string | null;
   date?: string;
   setupSkipped?: string[];
+  /** A task id other than the suite's first; aggregation groups by it and never looks it up. */
+  taskId?: string;
 }
 
 let n = 0;
 function rec(o: Overrides = {}): LoadedRecord {
   n += 1;
-  const [taskId, t] = task;
+  const [firstId, t] = task;
+  const taskId = o.taskId ?? firstId;
   const model = o.model ?? 'model-a';
   const record: ResultRecord = {
     schemaVersion: SCHEMA_VERSION,
@@ -172,6 +176,77 @@ describe('aggregateOverall', () => {
     const [row] = aggregateOverall([rec({ verdict: 'pass' })]);
     expect(row?.meanTokensOut).toBeNull();
     expect(row?.costPerTask).toBeNull();
+  });
+});
+
+describe('repeats (STANDARD.md section 8)', () => {
+  it('reports each repeat\'s pass rate and the share of tasks passed on every repeat', () => {
+    const runs = [
+      rec({ taskId: 't1', repeat: 1, verdict: 'pass' }),
+      rec({ taskId: 't1', repeat: 2, verdict: 'pass' }),
+      rec({ taskId: 't1', repeat: 3, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 1, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 2, verdict: 'fail' }),
+      rec({ taskId: 't2', repeat: 3, verdict: 'pass' }),
+    ];
+    const [row] = aggregateOverall(runs);
+    expect(row?.repeatRates).toEqual([1, 0.5, 1]);
+    expect(row?.passAllRepeats).toBe(0.5);
+    expect(row?.strictPassRate).toBeCloseTo(5 / 6);
+  });
+
+  it('orders repeats by results date before the repeat index, which restarts each day', () => {
+    const [row] = aggregateOverall([
+      rec({ taskId: 't1', repeat: 1, verdict: 'fail', date: '2026-12-02' }),
+      rec({ taskId: 't1', repeat: 1, verdict: 'pass', date: '2026-12-01' }),
+    ]);
+    expect(row?.repeatRates).toEqual([1, 0]);
+  });
+
+  it('counts an unscoreable run as no repeat at all', () => {
+    const [row] = aggregateOverall([
+      rec({ taskId: 't1', repeat: 1, verdict: 'unscoreable' }),
+      rec({ taskId: 't1', repeat: 2, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 1, verdict: 'fail' }),
+      rec({ taskId: 't2', repeat: 2, verdict: 'pass' }),
+    ]);
+    expect(row?.repeatRates).toEqual([0.5, 1]);
+    expect(row?.passAllRepeats).toBe(0.5);
+  });
+
+  it('leaves pass^k unknown when nothing was scoreable', () => {
+    const [row] = aggregateOverall([rec({ verdict: 'unscoreable' })]);
+    expect(row?.repeatRates).toEqual([]);
+    expect(row?.passAllRepeats).toBeNull();
+  });
+});
+
+describe('frontier', () => {
+  it('keeps the rows nothing beats on both pass rate and cost per pass, cheapest first', () => {
+    const rows = aggregateOverall([
+      rec({ model: 'cheap', verdict: 'pass', usd: 1 }),
+      rec({ model: 'cheap', verdict: 'fail', usd: 1 }),
+      rec({ model: 'dear-better', verdict: 'pass', usd: 5 }),
+      rec({ model: 'dear-worse', verdict: 'pass', usd: 9 }),
+      rec({ model: 'dear-worse', verdict: 'fail', usd: 9 }),
+      rec({ model: 'login', verdict: 'pass', usd: null }),
+    ]);
+    expect(frontier(rows).map((r) => r.model)).toEqual(['cheap', 'dear-better']);
+  });
+
+  it('never places an uncosted row on the frontier, however well it scores', () => {
+    const rows = aggregateOverall([rec({ model: 'login', verdict: 'pass', usd: null }), rec({ model: 'api', verdict: 'fail', usd: 1 })]);
+    expect(frontier(rows)).toEqual([]);
+  });
+
+  it('takes any burden where less is better, such as wall-clock time', () => {
+    const fast = rec({ model: 'fast', verdict: 'fail' });
+    const slow = rec({ model: 'slow', verdict: 'pass' });
+    const slower = rec({ model: 'slower', verdict: 'pass' });
+    fast.record.run.durationMs = 1_000;
+    slow.record.run.durationMs = 5_000;
+    slower.record.run.durationMs = 9_000;
+    expect(frontier(aggregateOverall([fast, slow, slower]), 'meanDurationMs').map((r) => r.model)).toEqual(['fast', 'slow']);
   });
 });
 

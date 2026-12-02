@@ -2,44 +2,51 @@
   {
     "state": "done",
     "title": "Standard",
-    "text": "The task format, the JSON Schemas, the assertion vocabulary, the fixture policy and how cost is accounted for.",
+    "text": "Task format, JSON Schemas, assertion vocabulary, fixture policy and cost accounting.",
     "link": "STANDARD.md",
     "label": "STANDARD.md"
   },
   {
     "state": "done",
     "title": "Fixtures",
-    "text": "Real open-hardware boards under permissive licenses, pinned to an upstream commit and content-hashed, with a baseline ERC and DRC report recorded for each.",
+    "text": "Open-hardware boards under permissive licenses, pinned to an upstream commit and content-hashed, each with a recorded ERC and DRC baseline.",
     "link": "fixtures/FIXTURES.md",
     "label": "FIXTURES.md"
   },
   {
     "state": "done",
-    "title": "Worked tasks",
-    "text": "One edit task with a diff-size bound sized for its fixture, and one task where the right answer is to refuse and cite the constraint that makes the request unsafe.",
+    "title": "Tasks",
+    "text": "Schematic edits, refusals and layout tasks across the simple, medium and hard tiers. Each task is checked against a no-op run and a reference solution before any model runs it.",
     "link": "tasks",
     "label": "tasks/"
   },
   {
     "state": "done",
-    "title": "Validator, sandbox, scorer, records",
-    "text": "Everything except the model call works and is tested offline: schema validation, hash checks, the three evidence readers, verdicts, append-only result records and re-scoring of existing records.",
+    "title": "Validator, sandbox, scorer and records",
+    "text": "Schema validation, hash checks, the three evidence readers, verdicts, append-only result records and offline re-scoring, all tested without a provider.",
     "link": "scripts",
     "label": "scripts/"
   },
   {
-    "state": "next",
-    "title": "Agent mode",
-    "text": "Not implemented yet; it needs a provider credential. The scorer already handles a missing kicad-cli by marking the affected assertions unevaluable rather than passing them."
+    "state": "done",
+    "title": "Agent runs",
+    "text": "Models run through copperhead on Claude Code logins, the Anthropic API, Azure OpenAI and Vertex AI, with repeated runs per task. The results are on the leaderboard.",
+    "link": "results",
+    "label": "results/"
   },
   {
     "state": "next",
-    "title": "Aggregate report and LEADERBOARD.md",
-    "text": "pass@k with spread across repeats, correct and false refusal rates, a list of failures to look at, and the generated markdown leaderboard with a check that the committed file matches a regeneration."
+    "title": "Gemini cost",
+    "text": "Vertex AI reports thinking tokens outside the completion count. Gemini runs record no cost until copperhead includes them."
+  },
+  {
+    "state": "next",
+    "title": "Create and sync tasks",
+    "text": "Agent runs of create and sync tasks, and a direct OpenAI API route."
   },
   {
     "state": "pending",
-    "title": "First smoke matrix",
-    "text": "A first run of direct-API models, three repeats each. This page and the paper's tables will be generated from those records."
+    "title": "Generated report and paper tables",
+    "text": "A generated LEADERBOARD.md with a check that the committed file matches a regeneration, refusal rates, a list of failures for review, and the paper's results tables built from the same records."
   }
 ]
