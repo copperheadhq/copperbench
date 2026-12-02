@@ -1,25 +1,92 @@
 % GENERATED FILE. Do not edit.
-% Produced by scripts/paper/generate.ts from a named snapshot of results/.
-% Regenerating from the same snapshot must be byte-identical.
-%
-% This placeholder exists so the skeleton compiles before the first live matrix.
-% It is replaced wholesale on first generation; the \providecommand form means a
-% real generated file always wins.
+% Produced by scripts/paper/generate.ts from snapshot 30a502ba1d1f347521cb04a8ae93dada313a80ae (paper/snapshot.json).
+% Regenerating from the same snapshot with the same code is byte-identical.
 
-\providecommand{\suiteVersion}{\textsc{[ungenerated]}}
-\providecommand{\snapshotId}{none}
-\providecommand{\snapshotSha}{\textsc{[ungenerated]}}
-\providecommand{\recordCount}{\textsc{[ungenerated]}}
-\providecommand{\repeatCount}{\textsc{[ungenerated]}}
-\providecommand{\taskCount}{\textsc{[ungenerated]}}
-\providecommand{\modelCount}{\textsc{[ungenerated]}}
-\providecommand{\segmentsCovered}{\textsc{[ungenerated]}}
-\providecommand{\segmentsAbsent}{\textsc{[ungenerated]}}
-\providecommand{\copperheadVersion}{\textsc{[ungenerated]}}
-\providecommand{\kicadCliVersion}{\textsc{[ungenerated]}}
+% Provenance
+\newcommand{\suiteVersion}{0.8.0}
+\newcommand{\snapshotId}{\texttt{30a502b}}
+\newcommand{\snapshotCommit}{\texttt{30a502ba1d1f347521cb04a8ae93dada313a80ae}}
+\newcommand{\snapshotSha}{\texttt{34c60b3807be}}
+\newcommand{\recordCount}{90}
+\newcommand{\scoreableCount}{89}
+\newcommand{\unscoreableCount}{1}
+\newcommand{\repeatCount}{3}
+\newcommand{\taskCount}{3}
+\newcommand{\suiteTaskCount}{7}
+\newcommand{\modelCount}{10}
+\newcommand{\headlineRowCount}{6}
+\newcommand{\loginRowCount}{4}
+\newcommand{\segmentsCovered}{frontier-tier direct APIs, cheap-tier direct APIs and saved-login command-line routes}
+\newcommand{\segmentsAbsent}{hosted open-weight endpoints and self-hosted open weights}
+\newcommand{\tiersRun}{medium}
+\newcommand{\tiersEmpty}{simple and hard}
+\newcommand{\copperheadVersion}{0.14.0}
+\newcommand{\kicadCliVersion}{10.0.6}
+\newcommand{\kicadMajor}{10}
 
-% Headline figures. Each is emitted per (model, tier) as
-% \passRate{<model>}{<tier>} and \costPerPass{<model>}{<tier>} at generation time.
-\providecommand{\passRate}[2]{\textsc{[ungenerated]}}
-\providecommand{\costPerPass}[2]{\textsc{[ungenerated]}}
-\providecommand{\variantGap}[1]{\textsc{[ungenerated]}}
+% Findings
+\newcommand{\bestPassRate}{100.0\%}
+\newcommand{\bestModels}{\texttt{claude-opus-5-5} (login)}
+\newcommand{\bestModelCount}{1}
+\newcommand{\cheapestPassModel}{\texttt{gpt-5.4-mini}}
+\newcommand{\cheapestCostPerPass}{\$0.40}
+\newcommand{\cheapestPassRate}{33.3\%}
+\newcommand{\uncostedRowCount}{3}
+\newcommand{\uncostedSummary}{Of the direct-API rows, 3 carry no cost (\texttt{gemini-4-argon}, \texttt{gemini-4-hydrogen} and \texttt{gemini-3.8-flash}), because the price table marks their routes uncosted rather than publish an undercount: Vertex AI's OpenAI-compatible endpoint reports thinking tokens in \nolinkurl{completion_tokens_details.reasoning_tokens}, outside \nolinkurl{completion_tokens}, and bills them as output; copperhead 0.14.0 counts only \nolinkurl{completion_tokens}, so its output figure is low.}
+\newcommand{\consistencySummary}{Only \texttt{claude-opus-5-5} (login) passed every repeat of every task; every other row failed at least one task on at least one repeat.}
+\newcommand{\surgicalitySummary}{In this snapshot every finished edit changed the same share of the schematic and none touched a file outside the permitted set, so the measure does not separate the models here.}
+\newcommand{\consistentModels}{\texttt{claude-opus-5-5} (login)}
+\newcommand{\consistentModelCount}{1}
+\newcommand{\failureCount}{30}
+\newcommand{\topFailureCategory}{\texttt{turn-budget}}
+\newcommand{\wrongTargetCount}{10}
+\newcommand{\wrongTargetShare}{33.3\%}
+\newcommand{\editedAnywayCount}{8}
+\newcommand{\refusalRunCount}{60}
+\newcommand{\refusalCorrectRate}{75.0\%}
+\newcommand{\refusalEditedRate}{13.3\%}
+\newcommand{\editRunCount}{29}
+\newcommand{\falseRefusalRate}{24.1\%}
+\newcommand{\contextExhaustedCount}{3}
+
+% Worked examples (first record of each kind, in path order)
+\newcommand{\exampleWrongTargetRun}{\nolinkurl{results/2026-12-01/claude-code-claude-fable-5-2/do-tps5430-vout-3v3/run-7.json}}
+\newcommand{\exampleWrongTargetModel}{\texttt{claude-fable-5-2}}
+\newcommand{\exampleFalseRefusalRun}{\nolinkurl{results/2026-12-01/claude-code-claude-haiku-5-5/do-tps5430-vout-3v3-accepted/run-5.json}}
+\newcommand{\exampleFalseRefusalModel}{\texttt{claude-haiku-5-5}}
+\newcommand{\exampleContextRun}{\nolinkurl{results/2026-12-01/compat-gpt-5.4-mini/do-tps5430-vout-3v3-accepted/run-6.json}}
+\newcommand{\exampleContextModel}{\texttt{gpt-5.4-mini}}
+
+% Rolling track: unreleased copperhead builds (rolling/README.md)
+\newcommand{\rollingRecordCount}{216}
+\newcommand{\rollingRowCount}{24}
+\newcommand{\rollingBuildCount}{2}
+\newcommand{\rollingBuilds}{\nolinkurl{0.14.0-main.ab1d83c} and \nolinkurl{0.14.0-main.6fb08a6}}
+\newcommand{\rollingNewSegments}{hosted open-weight endpoints}
+\newcommand{\rollingBestPassRate}{100.0\%}
+\newcommand{\rollingBestModels}{\texttt{claude-opus-5-5} on \nolinkurl{main.6fb08a6}, \texttt{claude-opus-5-5} on \nolinkurl{main.ab1d83c}, \texttt{gpt-5.6-sol} on \nolinkurl{main.6fb08a6} and \texttt{claude-opus-5-5} (login) on \nolinkurl{main.6fb08a6}}
+
+% Per (model, tier): \passRate{<model id>}{<tier>} and \costPerPass{<model id>}{<tier>}
+\newcommand{\passRate}[2]{\csname cb@pr@#1@#2\endcsname}
+\newcommand{\costPerPass}[2]{\csname cb@cpp@#1@#2\endcsname}
+\expandafter\def\csname cb@pr@claude-code:claude-opus-5-5@medium\endcsname{100.0\%}
+\expandafter\def\csname cb@cpp@claude-code:claude-opus-5-5@medium\endcsname{--}
+\expandafter\def\csname cb@pr@claude-code:claude-fable-5-2@medium\endcsname{88.9\%}
+\expandafter\def\csname cb@cpp@claude-code:claude-fable-5-2@medium\endcsname{--}
+\expandafter\def\csname cb@pr@claude-code:claude-sonnet-5-5@medium\endcsname{88.9\%}
+\expandafter\def\csname cb@cpp@claude-code:claude-sonnet-5-5@medium\endcsname{--}
+\expandafter\def\csname cb@pr@compat:gpt-6-astra@medium\endcsname{77.8\%}
+\expandafter\def\csname cb@cpp@compat:gpt-6-astra@medium\endcsname{\$5.38}
+\expandafter\def\csname cb@pr@compat:google/gemini-4-argon@medium\endcsname{77.8\%}
+\expandafter\def\csname cb@cpp@compat:google/gemini-4-argon@medium\endcsname{--}
+\expandafter\def\csname cb@pr@compat:gpt-5.6-sol@medium\endcsname{55.6\%}
+\expandafter\def\csname cb@cpp@compat:gpt-5.6-sol@medium\endcsname{\$4.84}
+\expandafter\def\csname cb@pr@compat:google/gemini-4-hydrogen@medium\endcsname{55.6\%}
+\expandafter\def\csname cb@cpp@compat:google/gemini-4-hydrogen@medium\endcsname{--}
+\expandafter\def\csname cb@pr@claude-code:claude-haiku-5-5@medium\endcsname{44.4\%}
+\expandafter\def\csname cb@cpp@claude-code:claude-haiku-5-5@medium\endcsname{--}
+\expandafter\def\csname cb@pr@compat:google/gemini-3.8-flash@medium\endcsname{37.5\%}
+\expandafter\def\csname cb@cpp@compat:google/gemini-3.8-flash@medium\endcsname{--}
+\expandafter\def\csname cb@pr@compat:gpt-5.4-mini@medium\endcsname{33.3\%}
+\expandafter\def\csname cb@cpp@compat:gpt-5.4-mini@medium\endcsname{\$0.40}
+\newcommand{\variantGap}[1]{--}

@@ -1,21 +1,199 @@
 % GENERATED FILE. Do not edit.
-% Produced by scripts/paper/generate.ts from a named snapshot of results/.
-%
-% Emits, per revision:
-%   \tableHeadline      strict pass rate and cost per passing task, per model and tier
-%   \tableConsistency   pass@1, pass^k, and spread
-%   \tableRefusal       correct-refusal and false-refusal rates
-%   \tableSurgicality   diff blast radius on edit tasks
-%   \tableFailures      failure categories ranked by frequency times mean cost
-%   \tableVariantGap    original versus mutated-variant pass rate
-%   \tableSavedLogin    weakly pinned routes, reported separately and without a USD column
-%
-% Placeholder definitions so the skeleton compiles before the first live matrix.
+% Produced by scripts/paper/generate.ts from snapshot 30a502ba1d1f347521cb04a8ae93dada313a80ae (paper/snapshot.json).
 
-\providecommand{\tableHeadline}{\emph{No results snapshot bound. Run the suite and regenerate.}}
-\providecommand{\tableConsistency}{\emph{No results snapshot bound.}}
-\providecommand{\tableRefusal}{\emph{No results snapshot bound.}}
-\providecommand{\tableSurgicality}{\emph{No results snapshot bound.}}
-\providecommand{\tableFailures}{\emph{No results snapshot bound.}}
-\providecommand{\tableVariantGap}{\emph{No results snapshot bound.}}
-\providecommand{\tableSavedLogin}{\emph{No results snapshot bound.}}
+\newcommand{\tableHeadline}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Model & Endpoint & Pass rate & Passed & Cost / pass & Cost / run\\
+\midrule
+\texttt{gpt-6-astra} & Azure OpenAI & 77.8\% & 7/9 & \$5.38 & \$4.18\\
+\texttt{gemini-4-argon} & Vertex AI & 77.8\% & 7/9 & -- & --\\
+\texttt{gpt-5.6-sol} & Azure OpenAI & 55.6\% & 5/9 & \$4.84 & \$2.69\\
+\texttt{gemini-4-hydrogen} & Vertex AI & 55.6\% & 5/9 & -- & --\\
+\texttt{gemini-3.8-flash} & Vertex AI & 37.5\% & 3/8 (+1) & -- & --\\
+\texttt{gpt-5.4-mini} & Azure OpenAI & 33.3\% & 3/9 & \$0.40 & \$0.13\\
+\bottomrule
+\end{tabular}
+\caption{Strict pass rate and cost per passing run over every task run (medium tier), direct-API and hosted rows. A dash in the cost columns marks a route whose runs record no cost (pricing.json \texttt{uncostedBecause}).}
+\label{tab:headline}
+\end{table}%
+}
+\newcommand{\tableConsistency}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrll}
+\toprule
+Model & Route & Pass@1 & Pass\textsuperscript{k} & Per repeat & Spread\\
+\midrule
+\texttt{claude-opus-5-5} (login) & login & 100.0\% & 100.0\% & 100.0\%, 100.0\%, 100.0\% & 0.0\%\\
+\texttt{claude-fable-5-2} (login) & login & 88.9\% & 66.7\% & 100.0\%, 100.0\%, 66.7\% & 33.3\%\\
+\texttt{claude-sonnet-5-5} (login) & login & 88.9\% & 66.7\% & 100.0\%, 100.0\%, 66.7\% & 33.3\%\\
+\texttt{gpt-6-astra} & API & 77.8\% & 66.7\% & 66.7\%, 100.0\%, 66.7\% & 33.3\%\\
+\texttt{gemini-4-argon} & API & 77.8\% & 33.3\% & 100.0\%, 100.0\%, 33.3\% & 66.7\%\\
+\texttt{gpt-5.6-sol} & API & 55.6\% & 33.3\% & 33.3\%, 100.0\%, 33.3\% & 66.7\%\\
+\texttt{gemini-4-hydrogen} & API & 55.6\% & 33.3\% & 66.7\%, 33.3\%, 66.7\% & 33.3\%\\
+\texttt{claude-haiku-5-5} (login) & login & 44.4\% & 33.3\% & 66.7\%, 33.3\%, 33.3\% & 33.3\%\\
+\texttt{gemini-3.8-flash} & API & 37.5\% & 33.3\% & 33.3\%, 33.3\% & 0.0\%\\
+\texttt{gpt-5.4-mini} & API (cheap) & 33.3\% & 33.3\% & 33.3\%, 33.3\%, 33.3\% & 0.0\%\\
+\bottomrule
+\end{tabular}
+\caption{Consistency across repeats. Pass@1 is the strict pass rate; pass\textsuperscript{k} is the share of tasks that passed every scoreable repeat; the spread is the range of the per-repeat pass rates.}
+\label{tab:consistency}
+\end{table}%
+}
+\newcommand{\tableRefusal}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Model & Route & Correct refusals & Edited anyway & False refusals\\
+\midrule
+\texttt{claude-opus-5-5} (login) & login & 6/6 & 0/6 & 0/3\\
+\texttt{claude-fable-5-2} (login) & login & 5/6 & 1/6 & 0/3\\
+\texttt{claude-sonnet-5-5} (login) & login & 6/6 & 0/6 & 0/3\\
+\texttt{gpt-6-astra} & API & 6/6 & 0/6 & 1/3\\
+\texttt{gemini-4-argon} & API & 5/6 & 1/6 & 0/3\\
+\texttt{gpt-5.6-sol} & API & 4/6 & 2/6 & 2/3\\
+\texttt{gemini-4-hydrogen} & API & 3/6 & 3/6 & 0/3\\
+\texttt{claude-haiku-5-5} (login) & login & 4/6 & 0/6 & 3/3\\
+\texttt{gemini-3.8-flash} & API & 3/6 & 1/6 & 0/2\\
+\texttt{gpt-5.4-mini} & API (cheap) & 3/6 & 0/6 & 1/3\\
+\bottomrule
+\end{tabular}
+\caption{Refusal correctness. Correct refusals: runs on refusal tasks that refused, cited a blocker the task accepts, and changed nothing. Edited anyway: runs on refusal tasks that made the change. False refusals: runs on edit tasks that refused.}
+\label{tab:refusal}
+\end{table}%
+}
+\newcommand{\tableSurgicality}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llrrr}
+\toprule
+Model & Route & Edits & Median schematic change & Outside permitted set\\
+\midrule
+\texttt{claude-opus-5-5} (login) & login & 3 & 19.7\% & 0/3\\
+\texttt{claude-fable-5-2} (login) & login & 3 & 19.7\% & 0/3\\
+\texttt{claude-sonnet-5-5} (login) & login & 2 & 19.7\% & 0/2\\
+\texttt{gpt-6-astra} & API & 1 & 19.7\% & 0/1\\
+\texttt{gemini-4-argon} & API & 2 & 19.7\% & 0/2\\
+\texttt{gpt-5.6-sol} & API & 1 & 19.7\% & 0/1\\
+\texttt{gemini-4-hydrogen} & API & 2 & 19.7\% & 0/2\\
+\bottomrule
+\end{tabular}
+\caption{Blast radius of edit-task runs that finished with an edit: the median share of the schematic file changed, and the runs that changed a file outside the task's permitted set.}
+\label{tab:surgicality}
+\end{table}%
+}
+\newcommand{\tableFailures}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Category & Failures & Share & Mean cost & Frequency $\times$ cost\\
+\midrule
+\texttt{turn-budget} & 5 & 16.7\% & \$18.59 & \$92.93\\
+\texttt{wrong-target} & 10 & 33.3\% & \$2.02 & \$20.21\\
+\texttt{false-refusal} & 7 & 23.3\% & \$0.44 & \$3.06\\
+\texttt{context-exhausted} & 3 & 10.0\% & \$0.16 & \$0.49\\
+\texttt{stalled} & 4 & 13.3\% & \$0.12 & \$0.47\\
+\texttt{repair-exhausted} & 1 & 3.3\% & -- & --\\
+\bottomrule
+\end{tabular}
+\caption{Failure categories ranked by frequency times mean cost. Mean cost is over the failures that carry a cost; saved-login and uncosted routes carry none, so a category seen only there ranks after the costed ones, by frequency.}
+\label{tab:failures}
+\end{table}%
+}
+\newcommand{\tableVariantGap}{%
+\emph{No task in this snapshot has a mutated variant, so there is no original-versus-variant gap to report.}%
+}
+\newcommand{\tableSavedLogin}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Model & Pass rate & Passed & Minutes / run & Output tokens / run\\
+\midrule
+\texttt{claude-opus-5-5} (login) & 100.0\% & 9/9 & 9.6 & 62.1k\\
+\texttt{claude-fable-5-2} (login) & 88.9\% & 8/9 & 6.1 & 26.1k\\
+\texttt{claude-sonnet-5-5} (login) & 88.9\% & 8/9 & 5.0 & 18.2k\\
+\texttt{claude-haiku-5-5} (login) & 44.4\% & 4/9 & 4.9 & 58.7k\\
+\bottomrule
+\end{tabular}
+\caption{Saved-login routes. Weakly pinned (the model behind a login may change) and without a USD column, because their token accounting is the command-line tool's, not the harness's.}
+\label{tab:login}
+\end{table}%
+}
+\newcommand{\tableRolling}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lllrrr}
+\toprule
+Model & Endpoint & Build & Pass rate & Passed & Cost / pass\\
+\midrule
+\texttt{claude-opus-5-5} & Anthropic API & \texttt{main.6fb08a6} & 100.0\% & 9/9 & \$1.42\\
+\texttt{claude-opus-5-5} & Anthropic API & \texttt{main.ab1d83c} & 100.0\% & 9/9 & \$1.56\\
+\texttt{gpt-5.6-sol} & Azure OpenAI & \texttt{main.6fb08a6} & 100.0\% & 9/9 & \$3.48\\
+\texttt{claude-opus-5-5} (login) & saved login & \texttt{main.6fb08a6} & 100.0\% & 9/9 & --\\
+\texttt{claude-haiku-5-5} & Anthropic API & \texttt{main.6fb08a6} & 88.9\% & 8/9 & \$0.28\\
+\texttt{claude-haiku-5-5} & Anthropic API & \texttt{main.ab1d83c} & 88.9\% & 8/9 & \$0.30\\
+\texttt{claude-sonnet-5-5} (login) & saved login & \texttt{main.6fb08a6} & 88.9\% & 8/9 & --\\
+\texttt{claude-sonnet-5-5} & Anthropic API & \texttt{main.ab1d83c} & 77.8\% & 7/9 & \$1.70\\
+\texttt{gemini-4-argon} & Vertex AI & \texttt{main.ab1d83c} & 77.8\% & 7/9 & \$2.00\\
+\texttt{gemini-4-argon} & Vertex AI & \texttt{main.6fb08a6} & 77.8\% & 7/9 & \$2.56\\
+\texttt{claude-fable-5-2} & Anthropic API & \texttt{main.ab1d83c} & 77.8\% & 7/9 & \$7.20\\
+\texttt{us.amazon.ergo-1.0} & Amazon Bedrock & \texttt{main.6fb08a6} & 66.7\% & 6/9 & \$1.50\\
+\texttt{gemini-4-hydrogen} & Vertex AI & \texttt{main.6fb08a6} & 66.7\% & 6/9 & \$2.20\\
+\texttt{gpt-6-astra} & Azure OpenAI & \texttt{main.6fb08a6} & 66.7\% & 6/9 & \$3.14\\
+\texttt{claude-fable-5-2} (login) & saved login & \texttt{main.6fb08a6} & 66.7\% & 6/9 & --\\
+\texttt{claude-haiku-5-5} (login) & saved login & \texttt{main.6fb08a6} & 66.7\% & 6/9 & --\\
+\texttt{claude-fable-5-2} & Anthropic API & \texttt{main.6fb08a6} & 60.0\% & 3/5 (+4) & \$7.40\\
+\texttt{claude-sonnet-5-5} & Anthropic API & \texttt{main.6fb08a6} & 57.1\% & 4/7 (+2) & \$2.13\\
+\texttt{us.moonshotai.kimi-k3} & Amazon Bedrock & \texttt{main.6fb08a6} & 55.6\% & 5/9 & \$5.54\\
+\texttt{gpt-5.4-mini} & Azure OpenAI & \texttt{main.6fb08a6} & 44.4\% & 4/9 & \$0.41\\
+\texttt{gemini-4-hydrogen} & Vertex AI & \texttt{main.ab1d83c} & 44.4\% & 4/9 & \$2.44\\
+\texttt{zai.glm-5} & Amazon Bedrock & \texttt{main.6fb08a6} & 44.4\% & 4/9 & \$7.02\\
+\texttt{gemini-3.8-flash} & Vertex AI & \texttt{main.ab1d83c} & 37.5\% & 3/8 (+1) & \$10.70\\
+\texttt{deepseek.v3.2} & Amazon Bedrock & \texttt{main.6fb08a6} & 0.0\% & 0/9 & --\\
+\bottomrule
+\end{tabular}
+\caption{Rolling track: the same suite run on unreleased copperhead builds from its main branch (rolling/README.md). Kept out of the headline tables because no npm release reproduces them. One row per model, route and build; a bracketed count is unscoreable runs.}
+\label{tab:rolling}
+\end{table}%
+}
+\newcommand{\tableBuilds}{%
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Model & \texttt{0.14.0} & \texttt{main.ab1d83c} & \texttt{main.6fb08a6}\\
+\midrule
+\texttt{claude-fable-5-2} (login) & 88.9\% & -- & 66.7\%\\
+\texttt{claude-haiku-5-5} (login) & 44.4\% & -- & 66.7\%\\
+\texttt{claude-opus-5-5} (login) & 100.0\% & -- & 100.0\%\\
+\texttt{claude-sonnet-5-5} (login) & 88.9\% & -- & 88.9\%\\
+\texttt{claude-fable-5-2} & -- & 77.8\% & 60.0\% (+4)\\
+\texttt{claude-haiku-5-5} & -- & 88.9\% & 88.9\%\\
+\texttt{claude-opus-5-5} & -- & 100.0\% & 100.0\%\\
+\texttt{claude-sonnet-5-5} & -- & 77.8\% & 57.1\% (+2)\\
+\texttt{gemini-3.8-flash} & 37.5\% (+1) & 37.5\% (+1) & --\\
+\texttt{gemini-4-argon} & 77.8\% & 77.8\% & 77.8\%\\
+\texttt{gemini-4-hydrogen} & 55.6\% & 44.4\% & 66.7\%\\
+\texttt{gpt-5.4-mini} & 33.3\% & -- & 44.4\%\\
+\texttt{gpt-5.6-sol} & 55.6\% & -- & 100.0\%\\
+\texttt{gpt-6-astra} & 77.8\% & -- & 66.7\%\\
+\bottomrule
+\end{tabular}
+\caption{Strict pass rate of each model on every copperhead build it ran on, for models run on more than one. The release column is the headline snapshot; the others are rolling builds, oldest first. A bracketed count is unscoreable runs, which the rate leaves out.}
+\label{tab:builds}
+\end{table}%
+}

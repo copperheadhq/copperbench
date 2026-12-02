@@ -7,13 +7,14 @@ export const REPO = findRepoRoot();
 export const facts: Facts = collectFacts(REPO);
 
 /**
- * The built whitepaper. paper/main.pdf is derived and gitignored, and the
- * site build machine has no LaTeX, so .github/workflows/paper.yml builds it on
- * main and force-pushes the one file to the orphan branch `paper-pdf`, where
- * GitHub renders it inline. This is the only place the site spells that
- * address.
+ * The built whitepaper, as a site path. paper/main.pdf is derived and
+ * gitignored, and the site build machine has no LaTeX, so
+ * .github/workflows/paper.yml builds it on main and force-pushes it to the
+ * orphan branch `paper-pdf`; site/worker.ts serves that build at /paper.pdf
+ * on the site itself. Link it with to(), like any page. (`astro dev` runs no
+ * Worker, so the link 404s there.)
  */
-export const paperPdf = `${facts.repoUrl}/blob/paper-pdf/copperbench.pdf`;
+export const paperPdf = 'paper.pdf';
 
 /** The agent under test. */
 export const copperheadUrl = 'https://docs.copperhead.sh/';

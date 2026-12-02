@@ -16,6 +16,8 @@
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{xcolor}
+% xurl lets the run paths cited in the worked examples break at any character.
+\usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \usepackage{natbib}
 \usepackage{titlesec}
@@ -27,6 +29,9 @@
 \titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
 \renewcommand{\abstractnamefont}{\normalfont\bfseries}
 \renewcommand{\abstracttextfont}{\normalfont\small}
+% Model names are set in typewriter type and never hyphenate; a little extra
+% stretch lets a paragraph that lists several break without overrunning.
+\setlength{\emergencystretch}{3em}
 
 % Generated provenance and figures. Regenerated from a named result snapshot by
 % scripts/paper/generate.ts; never edited by hand.
@@ -38,7 +43,7 @@
 \author{
   Animesh Chouhan\\
   Chouhan Industries\\
-  \texttt{animeshchouhan@outlook.com}
+  \texttt{animesh@copperhead.sh}
 }
 
 \date{\today\\[0.5em]\small Suite version \suiteVersion{} \quad Snapshot \snapshotId{} \quad \recordCount{} runs}

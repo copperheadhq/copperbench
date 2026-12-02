@@ -8,7 +8,8 @@ We distinguish two claims, because they are not equally strong and agentic resul
 \begin{verbatim}
 git clone https://github.com/copperheadhq/copperbench
 cd copperbench && npm install
-npm run benchmark -- --rescore results/<snapshot>
+npm run benchmark -- --rescore results/<date>
+npm run paper:generate   # tables and figures from paper/snapshot.json
 npm run paper
 \end{verbatim}
 
@@ -20,4 +21,4 @@ One limitation applies in this revision. Harness records (the no-op and referenc
 
 \paragraph{Released artifacts.} The task suite, fixtures, assertion schemas, result records, runner, scorer, and the source of this paper are released under Apache-2.0 in the project repository. Each record names the suite version, task and fixture hashes, harness version and commit, and tool versions needed to interpret it in isolation.
 
-\paragraph{Generated figures.} Every quantitative claim in Sections~\ref{sec:setup} through~\ref{sec:ablations} is emitted from the bound snapshot into generated LaTeX. A checker rejects literal numerals in those sections, so a hand-typed figure fails the build rather than surviving into a preprint. This is the same discipline the system under test applies to design documents, applied to the document that reports on it.
+\paragraph{Generated figures.} Every quantitative claim in Sections~\ref{sec:setup} through~\ref{sec:ablations} is emitted from the bound snapshot into generated LaTeX. The snapshot is a commit of the repository, named in \texttt{paper/snapshot.json} and on the title page; the generator reads the records, task manifests and price tables at that commit, so this revision stays bound to its evidence while new results accumulate. A checker rejects literal numerals in those sections, so a hand-typed figure fails the build rather than surviving into a preprint. This is the same discipline the system under test applies to design documents, applied to the document that reports on it.
