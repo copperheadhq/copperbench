@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-tps5430-buck",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "harness:gold",
+    "repeat": 1,
+    "runMode": "gold",
+    "llmCache": false,
+    "baselineSha": "a621ac25297411fff89aa09d0201a6254cfe83a6",
+    "durationMs": 1795,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "0 unrouted connection(s), at most 0"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "9923f8534857dd5af9ca4bc3143d909f65040993ad4d226e4469e88cd437ec90",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  }
+}

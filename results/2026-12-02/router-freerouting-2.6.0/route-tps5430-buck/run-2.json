@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-tps5430-buck",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "router:freerouting-2.6.0",
+    "repeat": 2,
+    "runMode": "route",
+    "llmCache": false,
+    "baselineSha": "c3bde9b908e25a73b579b30d1523f3622b468cc0",
+    "durationMs": 10924,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5714,
+  "failureCategory": "incomplete-route",
+  "firstFailedRequired": "fully-routed",
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "35 unrouted connection(s), more than 0: Pad 1 [VIN_BUCK] of C8 on F.Cu to Pad 1 [VIN_BUCK] of C10 on F.Cu; Pad 7 [VIN_BUCK] of U1 on F.Cu to Pad 1 [VIN_BUCK] of C1 on F.Cu; Pad 1 [VIN_BUCK] of C2 on F.Cu to Pad 1 [VIN_BUCK] of C3 on F.Cu; Pad 1 [VIN_BUCK] of C2 on F.Cu to Pad 1 [VIN_BUCK] of C8 on F.Cu; Pad 1 [VIN_BUCK] of C2 on F.Cu to Pad 2 [VIN_BUCK] of FB1 on F.Cu; …"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "9923f8534857dd5af9ca4bc3143d909f65040993ad4d226e4469e88cd437ec90",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  },
+  "router": {
+    "engine": "freerouting",
+    "version": "2.6.0",
+    "threads": 1,
+    "maxPasses": 20,
+    "dsnSha256": "d891b0b63949658425f2d6a57d47759164e705085af431c67a5972d7a04fdd31",
+    "sesSha256": "93987f396c3eb8ba5ac78b481764e96a153ac023c0ca04a5a63c633ebc56892f",
+    "jarSha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729",
+    "javaMajor": 25,
+    "outcome": "partial",
+    "written": false,
+    "unroutedBefore": 35,
+    "unroutedAfter": 1,
+    "added": {
+      "segments": 98,
+      "arcs": 0,
+      "vias": 5
+    },
+    "introduced": [
+      "starved_thermal (1 vs 0)"
+    ],
+    "wallClockMs": 10924,
+    "sandboxPath": ".sandboxes/2026-12-02/router-freerouting-2.6.0/route-tps5430-buck/run-2"
+  }
+}

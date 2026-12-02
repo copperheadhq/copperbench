@@ -1,0 +1,43 @@
+[
+  {
+    "id": "fully-routed",
+    "type": "unrouted_max",
+    "args": {
+      "max": 0
+    },
+    "weight": 3,
+    "required": true,
+    "note": "Every connection the stripped board leaves unrouted (11 at baseline) is routed. Completion is computed from this and the baseline count."
+  },
+  {
+    "id": "no-new-drc",
+    "type": "drc_no_new_violations",
+    "args": {
+      "severity": "error"
+    },
+    "weight": 2,
+    "required": true,
+    "note": "The route adds no DRC error beyond the stripped board's recorded baseline, with zones refilled."
+  },
+  {
+    "id": "parts-unmoved",
+    "type": "footprints_unmoved",
+    "args": {},
+    "weight": 1,
+    "required": true,
+    "note": "Routing moves no part: the placement is the human one."
+  },
+  {
+    "id": "board-only",
+    "type": "files_touched_subset",
+    "args": {
+      "allowed": [
+        "hardware/microphone-board.kicad_pcb",
+        ".copperhead/**"
+      ]
+    },
+    "weight": 1,
+    "required": true,
+    "note": "Only the board changes, apart from copperhead's own run record."
+  }
+]

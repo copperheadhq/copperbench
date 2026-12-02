@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-dmxsun-baseboard",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "openlighting-dmxsun-baseboard",
+    "sha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4"
+  },
+  "run": {
+    "model": "harness:gold",
+    "repeat": 1,
+    "runMode": "gold",
+    "llmCache": false,
+    "baselineSha": "c2c3f0a509191fbb9ac2b5fed311b60c637c3e2a",
+    "durationMs": 1464,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "0 unrouted connection(s), at most 0"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (1 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "5511074497f91f4e58d0c034605d251ffd9a3af1be2b0e18d45cc675135c5dbf",
+    "fixtureSha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  }
+}

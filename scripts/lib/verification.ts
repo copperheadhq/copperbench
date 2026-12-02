@@ -22,6 +22,8 @@ export interface Violation {
   severity: string;
   /** KiCad's description, which names the custom rule a violation came from. */
   description?: string | undefined;
+  /** The items KiCad names: for an unconnected item, the two ends of the missing connection. */
+  items?: Array<{ description?: string | undefined }> | undefined;
 }
 
 /** How a DRC is run for one task (task.json `verification`, plus its grading rules). */

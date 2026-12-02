@@ -1,0 +1,43 @@
+{
+  "id": "route-tps5430-buck",
+  "tier": "simple",
+  "mode": "route",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "request": {
+    "prompt": "Route every unrouted connection on the board without moving any part."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 1,
+    "maxRepairCycles": 0
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 1,
+    "wallClockSec": 1800
+  },
+  "tags": [
+    "routing",
+    "router-track",
+    "autoroute"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 0,
+      "warnings": 37,
+      "warningTypes": {
+        "lib_footprint_issues": 37
+      },
+      "unconnectedItems": 35,
+      "schematicParity": 0
+    }
+  }
+}

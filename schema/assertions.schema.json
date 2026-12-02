@@ -65,6 +65,21 @@
           "required": ["type"]
         },
         {
+          "title": "end-state: a bound on unrouted connections, under the task's verification settings (router track)",
+          "properties": {
+            "type": { "const": "unrouted_max" },
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max"],
+              "properties": {
+                "max": { "type": "integer", "minimum": 0, "description": "Most unrouted connections the end-state DRC may report." }
+              }
+            }
+          },
+          "required": ["type", "args"]
+        },
+        {
           "title": "end-state: verification, strict (synthetic or fully vendored fixtures)",
           "properties": {
             "type": { "enum": ["check_clean", "drift_clean"] },

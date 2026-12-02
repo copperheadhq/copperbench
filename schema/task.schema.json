@@ -17,7 +17,7 @@
       "description": "Reasoning load, per examples/README.md. Never a judgment of the product's impressiveness."
     },
     "mode": {
-      "enum": ["do", "create", "sync", "check"],
+      "enum": ["do", "create", "sync", "check", "route"],
       "description": "Which copperhead surface the runner drives."
     },
     "fixture": {

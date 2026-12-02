@@ -54,6 +54,20 @@ export const SCHEMA_VERSION = '1.0.0';
 // model, decided those runs.
 export const SUITE_VERSION = '0.8.0';
 
+/**
+ * The router track's own suite version (add-router-track R1, STANDARD.md
+ * section 16). The two tracks never share a row, so they version apart: a
+ * router task, fixture strip or router-only assertion moves this one, and
+ * leaves every model record comparable, as a model-track edit leaves every
+ * router record. 0.1.0 on 2026-12-02: four router tasks, `unrouted_max`.
+ */
+export const ROUTER_SUITE_VERSION = '0.1.0';
+
+/** The suite version a task's records are stamped with and compared against: its track's. */
+export function suiteVersionFor(taskMode: string): string {
+  return taskMode === 'route' ? ROUTER_SUITE_VERSION : SUITE_VERSION;
+}
+
 /** The provider-facing half of an agent record (result.schema.json `model`, `cost`, `stats`, `artifacts`). */
 export interface AgentRecordInput {
   model: {
@@ -95,6 +109,36 @@ export interface RecordInput {
   score: Score;
   /** Present exactly when runMode is agent. */
   agent?: AgentRecordInput | undefined;
+  /** Present exactly when runMode is route (add-router-track R3). */
+  router?: RouterRecordInput | undefined;
+}
+
+/**
+ * The router-track subject (add-router-track R3, R7): who routed, on what, and
+ * what it did. Read from copperhead's transcript, never its stdout, plus the
+ * runner's own stamp of the Java and router jar it ran with.
+ */
+export interface RouterRecordInput {
+  engine: string;
+  version: string | null;
+  threads: number | null;
+  maxPasses: number | null;
+  dsnSha256: string | null;
+  sesSha256: string | null;
+  /** sha256 of the router jar the run used; null when none was found. */
+  jarSha256: string | null;
+  /** Java major version the router ran on; null when none was found. */
+  javaMajor: number | null;
+  outcome: string;
+  /** Whether copperhead wrote the route to the board (it refuses one that adds a DRC finding). */
+  written: boolean;
+  unroutedBefore: number | null;
+  unroutedAfter: number | null;
+  added: { segments: number; arcs: number; vias: number } | null;
+  /** DRC finding types copperhead reports the route added. */
+  introduced: string[];
+  wallClockMs: number;
+  sandboxPath: string;
 }
 
 export interface ComparabilityStamp {
@@ -181,7 +225,7 @@ export function copperheadVersion(repoRoot: string): string {
 export function stamp(repoRoot: string, input: RecordInput): ComparabilityStamp {
   return {
     schemaVersion: SCHEMA_VERSION,
-    suiteVersion: SUITE_VERSION,
+    suiteVersion: suiteVersionFor(input.mode),
     taskManifestHash: input.taskManifestHash,
     fixtureSha256: input.fixtureSha256,
     copperheadVersion: copperheadVersion(repoRoot),
@@ -195,7 +239,7 @@ export function stamp(repoRoot: string, input: RecordInput): ComparabilityStamp 
 export function buildRecord(repoRoot: string, input: RecordInput): Record<string, unknown> {
   return {
     schemaVersion: SCHEMA_VERSION,
-    suiteVersion: SUITE_VERSION,
+    suiteVersion: suiteVersionFor(input.mode),
     task: {
       id: input.taskId,
       tier: input.tier,
@@ -221,6 +265,7 @@ export function buildRecord(repoRoot: string, input: RecordInput): Record<string
     ...(input.agent
       ? { model: input.agent.model, cost: input.agent.cost, stats: input.agent.stats, artifacts: input.agent.artifacts }
       : {}),
+    ...(input.router ? { router: input.router } : {}),
   };
 }
 

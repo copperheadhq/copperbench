@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-microphone-board",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "antmicro-microphone-board",
+    "sha256": "dad443ad059b7cd2ec57313967db7c511caa8bcfd1ba72dc2f02cd3560249529"
+  },
+  "run": {
+    "model": "harness:noop",
+    "repeat": 1,
+    "runMode": "noop",
+    "llmCache": false,
+    "baselineSha": "724f3f9ebb0b44f610e8a642f933ad2a0cb9648f",
+    "durationMs": 893,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5714,
+  "failureCategory": "incomplete-route",
+  "firstFailedRequired": "fully-routed",
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "11 unrouted connection(s), more than 0: Pad 2 [VDD] of R2 on F.Cu to Zone [VDD] on F.Cu, priority 1; Pad 2 [VDD] of R2 on F.Cu to Pad 1 [VDD] of FB1 on F.Cu; Pad 2 [VCC] of FB1 on F.Cu to Pad 1 [VCC] of D1 on F.Cu; Pad 2 [VCC] of C3 on F.Cu to Pad 2 [VCC] of FB1 on F.Cu; Pad 1 [VCC] of J1 on F.Cu to Pad 2 [VCC] of C3 on F.Cu; …"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "2154bcd153b4424777d204d6df6ecee1bb1a268e2c720133b8ab4828398c8b05",
+    "fixtureSha256": "dad443ad059b7cd2ec57313967db7c511caa8bcfd1ba72dc2f02cd3560249529",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  }
+}

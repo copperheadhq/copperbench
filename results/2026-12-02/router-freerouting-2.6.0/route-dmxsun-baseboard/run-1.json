@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.1.0",
+  "task": {
+    "id": "route-dmxsun-baseboard",
+    "tier": "simple",
+    "mode": "route",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "openlighting-dmxsun-baseboard",
+    "sha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4"
+  },
+  "run": {
+    "model": "router:freerouting-2.6.0",
+    "repeat": 1,
+    "runMode": "route",
+    "llmCache": false,
+    "baselineSha": "2c45b426b588cb08656f33d7076c2ef82620f19a",
+    "durationMs": 19217,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5714,
+  "failureCategory": "incomplete-route",
+  "firstFailedRequired": "fully-routed",
+  "assertions": [
+    {
+      "id": "fully-routed",
+      "type": "unrouted_max",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "78 unrouted connection(s), more than 0: Pad 1 [Net-(D1-A)] of J5 on F.Cu to Pad 2 [Net-(D1-A)] of D1 on F.Cu; PTH pad 5 [Net-(D1-A)] of J6 to Pad 1 [Net-(D1-A)] of J5 on F.Cu; PTH pad 10 [+3.3V] of U3 to PTH pad 11 [+3.3V] of U3; PTH pad 10 [+3.3V] of U3 to Pad 3 [+3.3V] of J13 on F.Cu; Pad 3 [+3.3V] of J14 on F.Cu to PTH pad 3 [+3.3V] of J11; …"
+    },
+    {
+      "id": "no-new-drc",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (1 present, all within the recorded baseline)"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "board-only",
+      "type": "files_touched_subset",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.1.0",
+    "taskManifestHash": "5511074497f91f4e58d0c034605d251ffd9a3af1be2b0e18d45cc675135c5dbf",
+    "fixtureSha256": "f055e9296dc769d4ef037919ab6752711b6163242f8d8c8f105a960d39ae93f4",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.8",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  },
+  "router": {
+    "engine": "freerouting",
+    "version": "2.6.0",
+    "threads": 1,
+    "maxPasses": 20,
+    "dsnSha256": "96e841b95b02bba8ff05145d11f191832c5aab5d3e3f623bec6b5cb2d8de5eac",
+    "sesSha256": "dbd04bc1294f3fbeca21d2951aca734494eafcb5a05d282c0fc5c43147419ff5",
+    "jarSha256": "a2929fe37767a71d119f52ac99a1615a9aa2b0538742fa514ddafd72a7785729",
+    "javaMajor": 25,
+    "outcome": "routed",
+    "written": false,
+    "unroutedBefore": 78,
+    "unroutedAfter": 0,
+    "added": {
+      "segments": 327,
+      "arcs": 0,
+      "vias": 13
+    },
+    "introduced": [
+      "starved_thermal (7 vs 0)"
+    ],
+    "wallClockMs": 19217,
+    "sandboxPath": ".sandboxes/2026-12-02/router-freerouting-2.6.0/route-dmxsun-baseboard/run-1"
+  }
+}
