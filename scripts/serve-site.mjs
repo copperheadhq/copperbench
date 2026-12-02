@@ -8,7 +8,7 @@
 // but it re-launches itself in the background under an agent and then
 // resolves `--root` twice, so the checks would depend on how they were run.
 //
-//   node scripts/serve-site.mjs [--port 4399] [--dir site/dist]
+//   node scripts/serve-site.mjs [--port 4483] [--dir site/dist]
 
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -19,7 +19,7 @@ const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : fallback;
 };
-const port = Number(flag('port', '4399'));
+const port = Number(flag('port', '4483'));
 const root = path.resolve(flag('dir', 'site/dist'));
 
 if (!existsSync(path.join(root, 'index.html'))) {
@@ -53,7 +53,8 @@ function resolve(urlPath) {
   } catch {
     return null;
   }
-  const base = path.join(root, path.normalize(rel));
+  // `/tasks/` is `/tasks`, as Cloudflare serves it.
+  const base = path.join(root, path.normalize(rel)).replace(/[\\/]+$/, '') || root;
   if (base !== root && !base.startsWith(root + path.sep)) return null;
   for (const candidate of [base, `${base}.html`, path.join(base, 'index.html')]) {
     if (isFile(candidate)) return candidate;
@@ -63,10 +64,14 @@ function resolve(urlPath) {
 
 createServer((req, res) => {
   const file = resolve(req.url ?? '/');
-  const status = file === null ? 404 : 200;
-  const body = file ?? path.join(root, '404.html');
-  res.writeHead(status, { 'content-type': TYPES[path.extname(body)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-  res.end(req.method === 'HEAD' ? undefined : readFileSync(body));
+  const notFound = path.join(root, '404.html');
+  // A build without a 404 page still answers 404, plainly, rather than
+  // throwing inside the handler and taking the server down.
+  const body = file ?? (isFile(notFound) ? notFound : null);
+  const type = body === null ? 'text/plain; charset=utf-8' : (TYPES[path.extname(body)] ?? 'application/octet-stream');
+  res.writeHead(file === null ? 404 : 200, { 'content-type': type, 'cache-control': 'no-store' });
+  if (req.method === 'HEAD') res.end();
+  else res.end(body === null ? 'Not found\n' : readFileSync(body));
 }).listen(port, '127.0.0.1', () => {
   console.log(`serve-site: ${root} at http://127.0.0.1:${port}/`);
 });

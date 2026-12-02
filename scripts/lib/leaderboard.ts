@@ -253,9 +253,10 @@ export interface Row {
   minRunsPerTask: number;
   /**
    * Pass rate of each repeat, in run order (STANDARD.md section 8): entry i is
-   * the share of tasks whose (i+1)th scoreable run passed, over the tasks that
-   * have one. Their range is the spread; their mean weighting differs from
-   * strictPassRate only where a task has fewer scoreable runs than another.
+   * the share of tasks whose (i+1)th scoreable run passed. Only repeats that
+   * every task reached are listed, so each entry is over the same tasks and
+   * their range, the spread, compares like with like; a task re-run a fourth
+   * time, or one whose run was unscoreable, adds no partial repeat.
    */
   repeatRates: number[];
   /** pass^k: the share of tasks that passed every scoreable run; null when nothing was scoreable. */
@@ -313,11 +314,11 @@ function repeatsOf(scored: LoadedRecord[]): { rates: number[]; passAll: number |
       .sort((a, b) => a.date.localeCompare(b.date) || a.record.run.repeat - b.record.run.repeat || a.relPath.localeCompare(b.relPath))
       .map((r) => r.record.verdict === 'pass'),
   );
+  // Only the repeats every task reached: a rate over a subset of the tasks
+  // is not comparable with one over all of them, and would stretch the spread.
+  const full = runs.length === 0 ? 0 : Math.min(...runs.map((r) => r.length));
   const rates: number[] = [];
-  for (let i = 0; i < Math.max(0, ...runs.map((r) => r.length)); i++) {
-    const at = runs.filter((r) => r.length > i).map((r) => r[i]);
-    rates.push(at.filter(Boolean).length / at.length);
-  }
+  for (let i = 0; i < full; i++) rates.push(runs.filter((r) => r[i]).length / runs.length);
   return { rates, passAll: runs.length === 0 ? null : runs.filter((r) => r.every(Boolean)).length / runs.length };
 }
 

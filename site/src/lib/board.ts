@@ -7,6 +7,16 @@ import { plural } from './facts';
 
 export const pct = (x: number | null) => (x === null ? '–' : (x * 100).toFixed(1));
 export const usd = (x: number | null) => (x === null ? '–' : x < 0.01 ? '<$0.01' : `$${x.toFixed(2)}`);
+export const duration = (ms: number | null) =>
+  ms === null
+    ? '–'
+    : ms < 60_000
+      ? `${Math.round(ms / 1000)} s`
+      : ms < 3_600_000
+        ? `${(ms / 60_000).toFixed(ms < 600_000 ? 1 : 0)} min`
+        : `${(ms / 3_600_000).toFixed(1)} h`;
+export const tokens = (n: number | null) =>
+  n === null ? '–' : n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${Math.round(n)}`;
 
 const ROUTE: Record<Segment, string> = {
   'api-frontier': 'API',
@@ -38,16 +48,39 @@ export function costGap(r: Row): string {
 }
 
 /**
- * A model id as a chart label: the last route segment, without a vendor path,
- * so `compat:google/gemini-4-argon` reads `gemini-4-argon`. The table keeps
- * the full id.
+ * A model id as the table and chart name it: the last route segment, without
+ * a vendor path, so `compat:google/gemini-4-argon` reads `gemini-4-argon`.
+ * The full id is the cell's or the point's title.
  */
 export const shortModel = (model: string) => model.split(':').at(-1)?.split('/').at(-1) ?? model;
 
-/** Chart labels for rows, with the route appended where two rows share a short name. */
+/**
+ * Names that tell every row apart: the short name; the route where two rows
+ * share it; the full id where that still collides (two API routes, or one
+ * model under two vendor paths); and last the full id with its segment and
+ * pinning, since rows are split by both.
+ */
 export function labels(rows: Row[]): string[] {
-  const names = rows.map((r) => shortModel(r.model));
-  return names.map((n, i) => (names.indexOf(n) !== names.lastIndexOf(n) ? `${n} (${route(rows[i]?.segment ?? null)})` : n));
+  const stages: Array<(r: Row) => string> = [
+    (r) => shortModel(r.model),
+    (r) => `${shortModel(r.model)} (${route(r.segment)})`,
+    (r) => r.model,
+    (r) => `${r.model} (${r.segment ?? 'no segment'}${r.pinning === null ? '' : `, ${r.pinning} pinning`})`,
+  ];
+  const last = stages.length - 1;
+  const level = rows.map(() => 0);
+  const nameAt = (i: number) => stages[level[i] ?? 0]?.(rows[i] as Row) ?? '';
+  for (let pass = 0; pass < last; pass++) {
+    const names = rows.map((_, i) => nameAt(i));
+    const seen = new Map<string, number>();
+    for (const n of names) seen.set(n, (seen.get(n) ?? 0) + 1);
+    const clash = names.map((n, i) => (seen.get(n) ?? 0) > 1 && (level[i] ?? 0) < last);
+    if (!clash.includes(true)) break;
+    clash.forEach((c, i) => {
+      if (c) level[i] = (level[i] ?? 0) + 1;
+    });
+  }
+  return rows.map((_, i) => nameAt(i));
 }
 
 export type Vendor = 'anthropic' | 'google' | 'openai' | 'other';

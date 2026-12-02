@@ -10,6 +10,7 @@
 // share of tasks passed on every repeat, is in the cell's title.
 import type { Row } from '../../../scripts/lib/leaderboard.ts';
 import { pct } from '../lib/board';
+import { plural } from '../lib/facts';
 
 interface Props {
   row: Row;
@@ -28,7 +29,7 @@ const title =
   r.strictPassRate === null
     ? 'No scoreable run'
     : [
-        `${pct(r.strictPassRate)}% of ${r.passes + r.fails} scoreable runs passed`,
+        `${pct(r.strictPassRate)}% of ${plural(r.passes + r.fails, 'scoreable run')} passed`,
         r.repeatRates.length > 1 ? `by repeat: ${r.repeatRates.map((x) => `${pct(x)}%`).join(', ')}` : null,
         r.passAllRepeats === null ? null : `${pct(r.passAllRepeats)}% of tasks passed every repeat`,
       ]

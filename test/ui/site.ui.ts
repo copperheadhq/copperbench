@@ -20,7 +20,8 @@ import path from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-const DIST = path.resolve('site/dist');
+// The UI build (npm run test:ui), kept apart from the production one in site/dist.
+const DIST = path.resolve('site/dist-ui');
 
 function htmlFiles(dir: string): string[] {
   return readdirSync(dir)
@@ -217,7 +218,10 @@ test.describe('the leaderboard', () => {
           if (own && rival && gap(a.r, rival.r) < gap(a.r, own.r) - 1) problems.push(`${a.name} sits nearer another point than its own`);
         });
         // A narrow plot numbers its dots and names them in a key; a wider one
-        // names every point beside it.
+        // names every point beside it. The chart may leave a name off when a
+        // cluster leaves it no clear spot, and this fails on purpose then: a
+        // dot with no name on a desktop chart is a regression to look at,
+        // not a pass.
         const key = root.querySelector<HTMLElement>('.chart-key');
         if (key && getComputedStyle(key).display !== 'none') {
           if (labels.length > 0) problems.push('a narrow plot shows both labels and a key');

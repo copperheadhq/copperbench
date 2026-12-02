@@ -210,8 +210,16 @@ describe('repeats (STANDARD.md section 8)', () => {
       rec({ taskId: 't2', repeat: 1, verdict: 'fail' }),
       rec({ taskId: 't2', repeat: 2, verdict: 'pass' }),
     ]);
-    expect(row?.repeatRates).toEqual([0.5, 1]);
+    // t1 has one scoreable run, so only the first repeat covers both tasks.
+    expect(row?.repeatRates).toEqual([0.5]);
     expect(row?.passAllRepeats).toBe(0.5);
+  });
+
+  it('lists only the repeats every task reached, so a lone re-run cannot stretch the spread', () => {
+    const runs = ['t1', 't2', 't3'].flatMap((taskId) => [1, 2, 3].map((repeat) => rec({ taskId, repeat, verdict: 'pass' })));
+    const [row] = aggregateOverall([...runs, rec({ taskId: 't1', repeat: 4, verdict: 'fail' })]);
+    expect(row?.repeatRates).toEqual([1, 1, 1]);
+    expect(row?.passAllRepeats).toBeCloseTo(2 / 3);
   });
 
   it('leaves pass^k unknown when nothing was scoreable', () => {

@@ -35,7 +35,7 @@
     "site:serve": "npm run site && astro preview --root site",
     "site:deploy": "npm run site && wrangler deploy",
     "test": "vitest run",
-    "test:ui": "SITE_URL=http://127.0.0.1:4399/ npm run site && playwright test",
+    "test:ui": "npm run site:prepare && SITE_URL=http://127.0.0.1:4483/ astro build --root site --outDir ./dist-ui && playwright test",
     "typecheck": "tsc --noEmit",
     "lint:md": "markdownlint-cli2 \"**/*.md\" \"#node_modules/**\" \"#fixtures/**/tree/**\" \"#.sandboxes/**\"",
     "paper": "node scripts/build-paper.mjs",
