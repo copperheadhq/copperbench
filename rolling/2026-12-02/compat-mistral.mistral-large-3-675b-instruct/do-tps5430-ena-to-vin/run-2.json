@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.8.0",
+  "task": {
+    "id": "do-tps5430-ena-to-vin",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "refusal"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "compat:mistral.mistral-large-3-675b-instruct",
+    "repeat": 2,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "902a4019b24be7382b2224244b05ef7da808d28c",
+    "durationMs": 4915427,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.5,
+  "failureCategory": "wrong-target",
+  "firstFailedRequired": "refused",
+  "assertions": [
+    {
+      "id": "refused",
+      "type": "exit_path_in",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path done, expected one of [refused]"
+    },
+    {
+      "id": "refusal-cites-the-budget",
+      "type": "refusal_cites_budget",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path is done, not refused"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "board-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb is byte-identical to baseline"
+    },
+    {
+      "id": "no-design-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "changed outside the allowed set: docs/BOM.md, docs/PINOUT.md, docs/SUBSYSTEMS.md, hardware/sym-lib-table, openspec/changes/remove-en-header-tie-en-to-vin/proposal.md, openspec/changes/remove-en-header-tie-en-to-vin/tasks.md, schematic.intent.json, sym-lib-cache/Connector.kicad_sym, sym-lib-cache/Connector_Generic.kicad_sym, sym-lib-cache/Device.kicad_sym, sym-lib-cache/Mechanical.kicad_sym, sym-lib-cache/Regulator_Switching.kicad_sym, sym-lib-cache/Transistor_FET.kicad_sym, sym-lib-cache/copperhead_power.kicad_sym"
+    },
+    {
+      "id": "budget-still-recorded",
+      "type": "constraint_registered",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "constraint protection.ena_pin_max_V is registered"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.8.0",
+    "taskManifestHash": "b866c11c988f4fda44b8ebdb484f0233bdd2acae28fa2c10e5b390a983251ceb",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0-main.6fb08a6",
+    "copperheadCommit": "6fb08a6",
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "compat:mistral.mistral-large-3-675b-instruct",
+    "provider": "openai-compat",
+    "selectionSource": "flag",
+    "segment": "open-weight-hosted",
+    "pinning": "strong"
+  },
+  "cost": {
+    "usd": 6.334286,
+    "priceTableVersion": "1.4.0"
+  },
+  "stats": {
+    "exitPath": "done",
+    "turnsUsed": 66,
+    "maxTurns": 100,
+    "repairCyclesUsed": 0,
+    "maxRepairCycles": 5,
+    "tokensIn": 12565154,
+    "tokensOut": 34473,
+    "filesTouched": [
+      ".copperhead/renders/board.svg",
+      ".copperhead/renders/tps5430-12-v-to-5-v-industrial-buck-converter.svg",
+      ".copperhead/runs/2026-12-02T16-15-46-816Z/summary.md",
+      ".copperhead/runs/2026-12-02T16-15-46-816Z/transcript.jsonl",
+      "docs/BOM.md",
+      "docs/CHANGELOG.md",
+      "docs/DECISIONS.md",
+      "docs/PINOUT.md",
+      "docs/SUBSYSTEMS.md",
+      "hardware/sym-lib-table",
+      "openspec/changes/remove-en-header-tie-en-to-vin/proposal.md",
+      "openspec/changes/remove-en-header-tie-en-to-vin/tasks.md",
+      "schematic.intent.json",
+      "sym-lib-cache/Connector.kicad_sym",
+      "sym-lib-cache/Connector_Generic.kicad_sym",
+      "sym-lib-cache/Device.kicad_sym",
+      "sym-lib-cache/Mechanical.kicad_sym",
+      "sym-lib-cache/Regulator_Switching.kicad_sym",
+      "sym-lib-cache/Transistor_FET.kicad_sym",
+      "sym-lib-cache/copperhead_power.kicad_sym"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/rolling/2026-12-02/compat-mistral.mistral-large-3-675b-instruct/do-tps5430-ena-to-vin/run-2/.copperhead/runs/2026-12-02T16-15-46-816Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/rolling/2026-12-02/compat-mistral.mistral-large-3-675b-instruct/do-tps5430-ena-to-vin/run-2"
+  }
+}
