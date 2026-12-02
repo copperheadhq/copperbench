@@ -22,18 +22,34 @@ They are append-only, the same as `results/`.
 
 ## The runs here
 
-`0.14.0-main.ab1d83c` is commit ab1d83caf9c6a92d01c3e2b1412b7523afa1e448, pushed as copperhead branch [`rolling/0.14.0-main.ab1d83c`](https://github.com/copperheadhq/copperhead/tree/rolling/0.14.0-main.ab1d83c). It is a merge of v0.14.0 (fdc628a) with copperhead#540's first commit, which counts thinking tokens as output, and with #543, which raises the Anthropic output cap. It is not a commit on copperhead main. Both pull requests merged later, as 267b0cf and 6fb08a6, so rebuilding from main gives a newer build than this one. #540 also gained two fixes after this build, so it does not have them: an empty Vertex reply is read rather than crashing, and a reply cut off at the length limit is handled. That is why gemini-3.8-flash has one unscoreable run here. The build ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task:
+Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Every record from them names `priceTableVersion` `1.3.0-test`. That table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
+
+### 0.14.0-main.6fb08a6
+
+`0.14.0-main.6fb08a6` is commit 6fb08a6a53507bf0ebe9386e6ebf02c28b99b71c on copperhead main: v0.14.0 followed by copperhead#540 (267b0cf), which reads Vertex AI replies correctly, and #543 (6fb08a6), which gives Anthropic replies room to think. It has all of #540, including the two fixes the earlier build lacks. It ran on:
+
+- Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the Anthropic API.
+- gemini-4-argon and gemini-4-hydrogen on Vertex AI, with costs.
+
+The Anthropic account ran out of credit at 09:14 UTC on 2 December, partway through the run. Six Claude runs stopped on the API's credit error before they could finish:
+
+- Fable's three `do-tps5430-vout-3v3-accepted` runs and its third `do-tps5430-vout-3v3` run.
+- Sonnet's second and third `do-tps5430-vout-3v3-accepted` runs.
+
+They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, and enter no pass rate. So Fable's row for this build scores 5 runs and Sonnet's 7, and the runs they lost were mostly on the edit task they usually pass. Read those two rows with that in mind. More runs on this build, under a later date, would join the same rows.
+
+### 0.14.0-main.ab1d83c
+
+`0.14.0-main.ab1d83c` is commit ab1d83caf9c6a92d01c3e2b1412b7523afa1e448, pushed as copperhead branch [`rolling/0.14.0-main.ab1d83c`](https://github.com/copperheadhq/copperhead/tree/rolling/0.14.0-main.ab1d83c). It is a merge of v0.14.0 (fdc628a) with copperhead#540's first commit, which counts thinking tokens as output, and with #543, which raises the Anthropic output cap. It is not a commit on copperhead main. #540 gained two fixes after this build, so it does not have them: an empty Vertex reply is read rather than crashing, and a reply cut off at the length limit is handled. That is why gemini-3.8-flash has one unscoreable run here. It ran on:
 
 - Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the Anthropic API. These rows are not on the leaderboard, because copperhead 0.14.0 caps Anthropic replies at 8,192 tokens and the models stall against that cap (#543 lifts it).
 - gemini-4-argon, gemini-4-hydrogen and gemini-3.8-flash on Vertex AI, with costs. #540 counts thinking tokens as output, so these runs are priced.
-
-Every record from this build names `priceTableVersion` `1.3.0-test`. That table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
 
 ## Making a rolling run
 
 1. Build copperhead at the commit to test and `npm pack` it.
 2. In a copperbench checkout, replace `node_modules/copperhead` with the packed build.
-3. Push the build commit to copperhead as `rolling/<release>-main.<short commit>`, so the build can be rebuilt. Then set the build's `version` in `node_modules/copperhead/package.json` to `<release>-main.<short commit>`, so every record names it. The runner records the commit in `comparability.copperheadCommit`.
+3. If the build commit is not on copperhead main, push it to copperhead as `rolling/<release>-main.<short commit>`, so the build can be rebuilt. Then set the build's `version` in `node_modules/copperhead/package.json` to `<release>-main.<short commit>`, so every record names it. The runner records the commit in `comparability.copperheadCommit`.
 4. Run the benchmark with `--results rolling`, for example:
 
 ```bash
