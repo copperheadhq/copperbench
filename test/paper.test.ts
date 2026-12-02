@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a dependency-free .mjs script, untyped on purpose (the paper workflow runs it without an install).
 import { findNumerals, stripNonClaims } from '../scripts/paper/check-claims.mjs';
-import { displayModel, generateFromCommit, readSnapshotCommit, tex } from '../scripts/paper/generate.ts';
+import { displayModel, generateFromSpec, readSnapshotSpec, snapshotVersions, tex } from '../scripts/paper/generate.ts';
 
 const REPO = path.resolve(__dirname, '..');
 
@@ -61,17 +61,27 @@ describe('generate (task 8.2)', () => {
   // The committed paper/generated/ must be what the pinned snapshot produces,
   // or the paper reports numbers its records do not. Skipped in a clone
   // without that commit (a shallow CI checkout).
-  const commit = readSnapshotCommit();
+  it('reads the suite and schema versions from the snapshot\'s own code', () => {
+    expect(snapshotVersions("export const SCHEMA_VERSION = '1.0.0';\nexport const SUITE_VERSION = '0.7.0';")).toEqual({ schemaVersion: '1.0.0', suiteVersion: '0.7.0' });
+    expect(() => snapshotVersions('nothing here')).toThrow(/SUITE_VERSION/);
+  });
+
+  const spec = readSnapshotSpec();
   let present = true;
   try {
-    execFileSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: REPO, stdio: 'ignore' });
+    execFileSync('git', ['cat-file', '-e', `${spec.commit}^{commit}`], { cwd: REPO, stdio: 'ignore' });
   } catch {
     present = false;
   }
 
+  it.skipIf(!present)('refuses a pinned example that is not the failure the prose describes', () => {
+    const wrong = { ...spec, examples: { ...spec.examples, falseRefusal: { ...spec.examples['falseRefusal']!, category: 'wrong-target' } } };
+    expect(() => generateFromSpec(wrong)).toThrow(/is false-refusal, not wrong-target/);
+  }, 120_000);
+
   it.skipIf(!present)('regenerates paper/generated/ byte for byte from paper/snapshot.json', () => {
-    const a = generateFromCommit(commit);
-    const b = generateFromCommit(commit);
+    const a = generateFromSpec(spec);
+    const b = generateFromSpec(spec);
     expect(b).toEqual(a);
     expect(a.macros).toBe(readFileSync(path.join(REPO, 'paper', 'generated', 'macros.tex'), 'utf8'));
     expect(a.tables).toBe(readFileSync(path.join(REPO, 'paper', 'generated', 'tables.tex'), 'utf8'));

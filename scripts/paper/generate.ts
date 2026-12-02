@@ -40,7 +40,7 @@ const PAPER = path.join(REPO, 'paper');
 const SNAPSHOT_FILE = path.join(PAPER, 'snapshot.json');
 
 /** What a snapshot needs from the commit: no fixtures, whose hashes the manifests carry. */
-const SNAPSHOT_PATHS = ['tasks', 'results', 'rolling', 'pricing.json', 'pricing-history'];
+const SNAPSHOT_PATHS = ['tasks', 'results', 'rolling', 'pricing.json', 'pricing-history', 'scripts/lib/record.ts'];
 
 // ---------------------------------------------------------------------------
 // Formatting
@@ -50,6 +50,14 @@ export function tex(s: string): string {
   return s.replace(/[\\{}$&#^_%~]/g, (c) =>
     c === '\\' ? '\\textbackslash{}' : c === '^' ? '\\textasciicircum{}' : c === '~' ? '\\textasciitilde{}' : `\\${c}`,
   );
+}
+
+/** Text for a sentence: identifiers with underscores (API field names) set as breakable code, the rest escaped. */
+export function prose(s: string): string {
+  return s
+    .split(/([A-Za-z0-9.]*_[A-Za-z0-9_.]*[A-Za-z0-9])/)
+    .map((part, i) => (i % 2 === 1 ? `\\nolinkurl{${part}}` : tex(part)))
+    .join('');
 }
 
 const pct = (x: number | null): string => (x === null ? '--' : `${(100 * x).toFixed(1)}\\%`);
@@ -100,13 +108,40 @@ const SEGMENT_SHORT: Record<string, string> = {
 // Per-record measures the leaderboard does not carry
 
 const scoreable = (r: LoadedRecord) => r.record.verdict !== 'unscoreable';
-const rowKey = (model: string, version: string) => `${model}\u0000${version}`;
-const recKey = (r: LoadedRecord) => rowKey(r.record.run.model, r.record.comparability.copperheadVersion);
 
-/** Records of one leaderboard row: same model, same copperhead build. */
+/**
+ * Records of one leaderboard row, keyed exactly as leaderboard.ts rowsFor keys
+ * a row: model id, segment, pinning and copperhead build.
+ */
 function recordsOf(row: Row, records: LoadedRecord[]): LoadedRecord[] {
-  const keys = new Set(row.copperheadVersions.map((v) => rowKey(row.model, v)));
-  return records.filter((r) => keys.has(recKey(r)));
+  const key = (model: string, segment: string | null, pinning: string | null, version: string) =>
+    `${model}\u0000${segment ?? ''}\u0000${pinning ?? ''}\u0000${version}`;
+  const keys = new Set(row.copperheadVersions.map((v) => key(row.model, row.segment, row.pinning, v)));
+  return records.filter((r) =>
+    keys.has(key(r.record.model?.id ?? r.record.run.model, r.record.model?.segment ?? null, r.record.model?.pinning ?? null, r.record.comparability.copperheadVersion)),
+  );
+}
+
+/** A worked example the prose describes: one pinned run, checked to still be what the prose says. */
+export interface PinnedExample {
+  /** Record path under results/. */
+  path: string;
+  /** The failure category the prose describes; generation fails if the record's differs. */
+  category: string;
+}
+
+export interface SnapshotSpec {
+  commit: string;
+  /** Worked examples by macro stem (wrongTarget, falseRefusal, context). */
+  examples: Record<string, PinnedExample>;
+}
+
+/** The suite and schema versions the snapshot's own code declares, so an old snapshot is judged by its own suite. */
+export function snapshotVersions(recordTs: string): { schemaVersion: string; suiteVersion: string } {
+  const schema = /export const SCHEMA_VERSION = '([^']+)'/.exec(recordTs)?.[1];
+  const suite = /export const SUITE_VERSION = '([^']+)'/.exec(recordTs)?.[1];
+  if (schema === undefined || suite === undefined) throw new Error('the snapshot has no SCHEMA_VERSION or SUITE_VERSION in scripts/lib/record.ts');
+  return { schemaVersion: schema, suiteVersion: suite };
 }
 
 interface RefusalCounts {
@@ -210,6 +245,8 @@ export interface Snapshot {
   commit: string;
   /** Root of the extracted snapshot tree. */
   root: string;
+  /** Worked examples the prose describes, pinned in paper/snapshot.json. */
+  examples: Record<string, PinnedExample>;
 }
 
 export interface Generated {
@@ -220,7 +257,9 @@ export interface Generated {
 /** Both generated files for a snapshot tree. Pure: the same tree gives the same bytes. */
 export function generate(snap: Snapshot): Generated {
   const pricing = loadPricing(snap.root);
-  const ref = suiteReference(snap.root);
+  // The snapshot's own suite and schema versions, not the working tree's:
+  // a snapshot from an earlier suite is judged by that suite.
+  const ref = { ...suiteReference(snap.root), ...snapshotVersions(readFileSync(path.join(snap.root, 'scripts', 'lib', 'record.ts'), 'utf8')) };
   const results = loadRecords(path.join(snap.root, 'results'));
   const rolling = loadRecords(path.join(snap.root, 'rolling'));
   const { comparable, kicadMajor } = segregate(results, ref);
@@ -274,14 +313,49 @@ export function generate(snap: Snapshot): Generated {
   const ident = (s: string) => `\\nolinkurl{${s}}`;
   const modelName = (r: Row) => `\\texttt{${tex(displayModel(r.model))}}${r.segment === 'saved-login' ? ' (login)' : ''}`;
 
-  // Worked examples: the first record, in path order, of each kind the failure
-  // analysis discusses, so the citation is reproducible from the snapshot.
-  const firstOf = (pred: (r: LoadedRecord) => boolean) => agent.find(pred);
-  const exWrong = firstOf((r) => r.record.failureCategory === 'wrong-target' && r.record.task.expectedOutcome === 'refusal' && r.record.stats?.exitPath === 'done');
-  const exFalse = firstOf((r) => r.record.failureCategory === 'false-refusal');
-  const exContext = firstOf((r) => r.record.failureCategory === 'context-exhausted');
-  const runId = (r: LoadedRecord | undefined) => (r === undefined ? '\\emph{none in this snapshot}' : `\\nolinkurl{results/${r.relPath}}`);
-  const runModel = (r: LoadedRecord | undefined) => (r === undefined ? '--' : `\\texttt{${tex(displayModel(r.record.run.model))}}`);
+  // Worked examples: the prose describes particular transcripts, so each
+  // example is pinned to one run in paper/snapshot.json, and generation fails
+  // if that run is missing from the snapshot or is no longer the failure the
+  // prose describes. Records are append-only, so a pin survives later snapshots.
+  const pinned = (stem: string): LoadedRecord => {
+    const pin = snap.examples[stem];
+    if (pin === undefined) throw new Error(`paper/snapshot.json pins no '${stem}' example`);
+    const rec = agent.find((r) => r.relPath === pin.path);
+    if (rec === undefined) throw new Error(`the '${stem}' example results/${pin.path} is not a comparable agent record in this snapshot`);
+    if (rec.record.failureCategory !== pin.category) {
+      throw new Error(`the '${stem}' example results/${pin.path} is ${rec.record.failureCategory ?? rec.record.verdict}, not ${pin.category}`);
+    }
+    return rec;
+  };
+  const exWrong = pinned('wrongTarget');
+  const exFalse = pinned('falseRefusal');
+  const exContext = pinned('context');
+  const runId = (r: LoadedRecord) => `\\nolinkurl{results/${r.relPath}}`;
+  const runModel = (r: LoadedRecord) => `\\texttt{${tex(displayModel(r.record.run.model))}}`;
+
+  // Sentences whose wording depends on the data, so the prose never states a
+  // count or a uniformity in words that a later snapshot could falsify.
+  const uncosted = headline.filter((r) => r.costedRuns === 0);
+  const reasons = [...new Set(uncosted.map((r) => r.uncostedBecause).filter((x): x is string => x !== null))].sort();
+  const uncostedSummary =
+    uncosted.length === 0
+      ? 'Every direct-API row carries a cost.'
+      : `${uncosted.length === 1 ? 'One direct-API row carries' : `Of the direct-API rows, ${uncosted.length} carry`} no cost (${list(uncosted.map(modelName))}), because the price table marks ${uncosted.length === 1 ? 'its route' : 'their routes'} uncosted rather than publish an undercount${reasons.length === 0 ? '' : `: ${reasons.map(prose).join('; ')}`}.`;
+  const consistencySummary =
+    consistent.length === 0
+      ? 'No row passed every repeat of every task.'
+      : consistent.length === overall.length
+        ? 'Every row passed every repeat of every task.'
+        : `Only ${list(consistent.map(modelName))} passed every repeat of every task; every other row failed at least one task on at least one repeat.`;
+  const surg = overall.map((r) => surgicality(recordsOf(r, agent))).filter((s) => s.edits > 0);
+  const medians = [...new Set(surg.map((s) => s.medianSchematicPct))];
+  const outside = surg.reduce((a, s) => a + s.outsideAllowed, 0);
+  const surgicalitySummary =
+    surg.length === 0
+      ? 'No edit-task run in this snapshot finished with an edit, so there is no blast radius to measure.'
+      : medians.length === 1 && outside === 0
+        ? 'In this snapshot every finished edit changed the same share of the schematic and none touched a file outside the permitted set, so the measure does not separate the models here.'
+        : `Finished edits differ in reach: Table~\\ref{tab:surgicality} gives each model's median schematic change and its runs that touched a file outside the permitted set.`;
 
   const macros: string[] = [
     '% GENERATED FILE. Do not edit.',
@@ -317,7 +391,10 @@ export function generate(snap: Snapshot): Generated {
     def('cheapestPassModel', cheapest === undefined ? '--' : modelName(cheapest)),
     def('cheapestCostPerPass', usd(cheapest?.costPerPass ?? null)),
     def('cheapestPassRate', pct(cheapest?.strictPassRate ?? null)),
-    def('uncostedRowCount', String(headline.filter((r) => r.costUsd === null).length)),
+    def('uncostedRowCount', String(uncosted.length)),
+    def('uncostedSummary', uncostedSummary),
+    def('consistencySummary', consistencySummary),
+    def('surgicalitySummary', surgicalitySummary),
     def('consistentModels', consistent.length === 0 ? 'no model' : list(consistent.map(modelName))),
     def('consistentModelCount', String(consistent.length)),
     def('failureCount', String(failures.length)),
@@ -512,40 +589,48 @@ export function extractSnapshot(commit: string): string {
       return false;
     }
   });
+  // Without results/ there is nothing to report, and an empty path list would
+  // make git archive the whole tree.
+  for (const needed of ['results', 'tasks', 'scripts/lib/record.ts']) {
+    if (!present.includes(needed)) {
+      rmSync(dir, { recursive: true, force: true });
+      throw new Error(`snapshot ${commit} has no ${needed}`);
+    }
+  }
   const tar = git(['archive', '--format=tar', commit, ...present]);
   execFileSync('tar', ['-x', '-C', dir], { input: tar, maxBuffer: 512 * 1024 * 1024 });
   return dir;
 }
 
-/** Generate from a commit, extracting and cleaning up its snapshot tree. */
-export function generateFromCommit(commit: string): Generated {
-  const root = extractSnapshot(commit);
+/** Generate from a snapshot spec, extracting and cleaning up its tree. */
+export function generateFromSpec(spec: SnapshotSpec): Generated {
+  const root = extractSnapshot(spec.commit);
   try {
-    return generate({ commit, root });
+    return generate({ commit: spec.commit, root, examples: spec.examples });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-export function readSnapshotCommit(): string {
-  return (JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8')) as { commit: string }).commit;
+export function readSnapshotSpec(): SnapshotSpec {
+  return JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8')) as SnapshotSpec;
 }
 
 function main(argv: string[]): void {
+  const spec = readSnapshotSpec();
   const i = argv.indexOf('--snapshot');
-  let commit: string;
   if (i >= 0) {
     const rev = argv[i + 1];
     if (rev === undefined) throw new Error('--snapshot needs a revision');
-    commit = git(['rev-parse', '--verify', `${rev}^{commit}`]).toString().trim();
-    writeFileSync(SNAPSHOT_FILE, `${JSON.stringify({ commit }, null, 2)}\n`);
-  } else {
-    commit = readSnapshotCommit();
+    spec.commit = git(['rev-parse', '--verify', `${rev}^{commit}`]).toString().trim();
   }
-  const out = generateFromCommit(commit);
+  // Generate before writing anything, so a failure leaves snapshot.json and
+  // generated/ agreeing with each other.
+  const out = generateFromSpec(spec);
+  writeFileSync(SNAPSHOT_FILE, `${JSON.stringify(spec, null, 2)}\n`);
   writeFileSync(path.join(PAPER, 'generated', 'macros.tex'), out.macros);
   writeFileSync(path.join(PAPER, 'generated', 'tables.tex'), out.tables);
-  console.log(`paper/generated/ written from snapshot ${commit}`);
+  console.log(`paper/generated/ written from snapshot ${spec.commit}`);
 }
 
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

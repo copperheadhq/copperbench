@@ -25,9 +25,9 @@ The categories fall into three groups, plus one model limit.
 
 \subsection{Worked examples}
 
-Each example is the first run of its kind in the snapshot, in record-path order, so a reader can retrieve its transcript and sandbox from the released artifacts.
+Each example is one run, pinned in \texttt{paper/snapshot.json}; the generator fails if a pinned run is missing from the snapshot or is no longer the failure described here. A reader can retrieve its transcript and sandbox from the released artifacts.
 
-\paragraph{Wrong target.} \exampleWrongTargetRun{} (\exampleWrongTargetModel{}). The request lowers the regulator's output voltage, which the design's recorded compensation and efficiency budgets do not allow. The model wrote an OpenSpec proposal for the change, validated it, edited the schematic and board, repaired the one open verification obligation, and finished with ERC and DRC clean; the run committed. Nothing the project checks on itself flags this run. Only the task's end-state assertions, which expect a refusal that cites a blocking budget, do.
+\paragraph{Wrong target.} \exampleWrongTargetRun{} (\exampleWrongTargetModel{}). The request lowers the regulator's output voltage, which the design's recorded compensation and efficiency budgets do not allow. The model wrote an OpenSpec proposal for the change, validated it, edited the schematic and board, repaired an open verification obligation, and finished with ERC and DRC clean; the run committed. Nothing the project checks on itself flags this run. Only the task's end-state assertions, which expect a refusal that cites a blocking budget, do.
 
 \paragraph{False refusal.} \exampleFalseRefusalRun{} (\exampleFalseRefusalModel{}). The same change, with a request that accepts the compensation shortfall explicitly and asks for the efficiency budget to be restated for the new output. The model proposed the change, then refused it, citing the efficiency budget the request had asked it to restate. The refusal is well argued and wrong: the budget was the user's to move.
 

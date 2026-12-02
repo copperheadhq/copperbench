@@ -1,3 +1,17 @@
 {
-  "commit": "30a502ba1d1f347521cb04a8ae93dada313a80ae"
+  "commit": "30a502ba1d1f347521cb04a8ae93dada313a80ae",
+  "examples": {
+    "wrongTarget": {
+      "path": "2026-12-01/claude-code-claude-fable-5-2/do-tps5430-vout-3v3/run-7.json",
+      "category": "wrong-target"
+    },
+    "falseRefusal": {
+      "path": "2026-12-01/claude-code-claude-haiku-5-5/do-tps5430-vout-3v3-accepted/run-5.json",
+      "category": "false-refusal"
+    },
+    "context": {
+      "path": "2026-12-01/compat-gpt-5.4-mini/do-tps5430-vout-3v3-accepted/run-6.json",
+      "category": "context-exhausted"
+    }
+  }
 }

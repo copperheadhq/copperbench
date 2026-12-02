@@ -10,7 +10,7 @@ const env = (assets: (r: Request) => Promise<Response> = async () => new Respons
 const pdf = () => new Response('%PDF-1.5 ...', { headers: { 'content-type': 'application/octet-stream', 'content-length': '12', etag: '"abc"' } });
 
 describe('site/worker.ts: the paper at /paper.pdf', () => {
-  it('serves the built PDF inline, as a PDF, with the upstream length and etag', async () => {
+  it('serves the built PDF inline, as a PDF, with the upstream etag', async () => {
     const seen: string[] = [];
     const res = await servePaper(new Request('https://copperbench.org/paper.pdf'), env(), async (url) => {
       seen.push(url);

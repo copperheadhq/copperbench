@@ -10,8 +10,9 @@
 // copperbench.pdf, to the orphan branch `paper-pdf` (PAPER_PDF_SOURCE). This
 // Worker fetches that build and serves it from copperbench.org as an inline
 // PDF: a reader gets the paper in the browser's viewer rather than GitHub's
-// file page, and gets a new build within PAPER_CACHE_SECONDS of it being
-// pushed, with no site redeploy.
+// file page, and gets a new build within about ten minutes of it being pushed
+// (GitHub's raw cache and this one, PAPER_CACHE_SECONDS each), with no site
+// redeploy.
 
 import { PAPER_PATH, servePaper, type Env } from './paper-route.ts';
 

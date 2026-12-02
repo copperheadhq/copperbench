@@ -18,7 +18,7 @@ A working end-to-end loop. Validation, sandbox materialization, the three eviden
 
 **`unevaluable` is a third assertion outcome, and `unscoreable` a third verdict.** When an assertion's evidence is unavailable — ERC without `kicad-cli`, say — it is never recorded as a pass, and a run with an unevaluable *required* assertion is `unscoreable` rather than `pass` or `fail`. Silently passing an unrunnable required check is the one failure mode that would make every published number meaningless. [openspec/changes/add-model-benchmark-suite/tasks.md](openspec/changes/add-model-benchmark-suite/tasks.md) is the authoritative checklist of what is done and what is next; keep its checkboxes current when landing work.
 
-`package.json` deliberately omits `paper:generate` and `paper:check-claims` — absent rather than present and broken. Add each only when its implementation lands. `benchmark -- --validate` delegates to `validateSuite()` rather than reimplementing it, and `benchmark -- --rescore` replaces the separately planned `rescore` script.
+`paper:generate` regenerates `paper/generated/` from the snapshot commit pinned in `paper/snapshot.json`, and `paper:check` runs the claim checker that `npm run paper` also runs first. `benchmark -- --validate` delegates to `validateSuite()` rather than reimplementing it, and `benchmark -- --rescore` replaces the separately planned `rescore` script.
 
 ## Commands
 
@@ -72,7 +72,7 @@ Verification needs no provider credential, no network, and no build step. `ajv` 
 
 **Generated files are never hand-edited.** `LEADERBOARD.md` is regenerated from `results/`; `paper/generated/*.tex` is emitted from a result snapshot; `site/dist/` is built by Astro from [site/](site/), reading the repository through [scripts/lib/site-facts.ts](scripts/lib/site-facts.ts), and deployed to Cloudflare Workers by Cloudflare's GitHub integration ([wrangler.jsonc](wrangler.jsonc), settings in [site/README.md](site/README.md)). All three read `results/` through one aggregation, [scripts/lib/leaderboard.ts](scripts/lib/leaderboard.ts), so a number cannot differ between surfaces. A committed file differing from a regeneration is a build failure — the same anti-drift stance copperhead takes toward docs, applied to this repo's own claims. `results/` records are append-only and never edited after write.
 
-**No hand-typed numbers in the paper's results-bearing sections** (5–8). Quantities appear only through generated macros or tables; a literal numeral there fails the claim check. The checked-in `paper/generated/` placeholders use `\providecommand` so the skeleton reads as ungenerated rather than as a plausible zero.
+**No hand-typed numbers in the paper's results-bearing sections** (5–8). Quantities appear only through generated macros or tables; a literal numeral there fails the claim check. `paper/generated/` is emitted by `npm run paper:generate` from the commit in `paper/snapshot.json`, which also pins the worked examples the prose describes; `test/paper.test.ts` fails when the checked-in files drift from that snapshot.
 
 ## Conventions
 

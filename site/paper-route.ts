@@ -10,7 +10,11 @@ export interface Env {
 
 export const PAPER_PATH = '/paper.pdf';
 
-/** How long the edge and the browser keep a fetched build. */
+/**
+ * How long the edge and the browser keep a fetched build. GitHub's raw
+ * endpoint caches for as long again, so a new build is live within about
+ * twice this.
+ */
 export const PAPER_CACHE_SECONDS = 300;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -21,7 +25,10 @@ export async function servePaper(request: Request, env: Env, fetcher: Fetch = fe
     return new Response('Method not allowed\n', { status: 405, headers: { allow: 'GET, HEAD' } });
   }
   // `cf` is Cloudflare's per-request cache control; other runtimes ignore it.
-  const upstream = await fetcher(env.PAPER_PDF_SOURCE, { cf: { cacheTtl: PAPER_CACHE_SECONDS, cacheEverything: true } } as RequestInit);
+  // Only a good build is cached: an error from GitHub is retried next request.
+  const upstream = await fetcher(env.PAPER_PDF_SOURCE, {
+    cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': PAPER_CACHE_SECONDS, '300-599': 0 } },
+  } as RequestInit);
   if (!upstream.ok) {
     return new Response(`The paper is not available right now (its build answered ${upstream.status}).\n`, {
       status: 502,
@@ -36,9 +43,15 @@ export async function servePaper(request: Request, env: Env, fetcher: Fetch = fe
     'cache-control': `public, max-age=${PAPER_CACHE_SECONDS}`,
     'x-content-type-options': 'nosniff',
   });
-  for (const h of ['content-length', 'etag', 'last-modified']) {
+  // No content-length: the runtime may have decoded a compressed upstream
+  // body, so the upstream length can be wrong; it sets its own.
+  for (const h of ['etag', 'last-modified']) {
     const v = upstream.headers.get(h);
     if (v !== null) headers.set(h, v);
   }
-  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 200, headers });
+  if (request.method === 'HEAD') {
+    await upstream.body?.cancel();
+    return new Response(null, { status: 200, headers });
+  }
+  return new Response(upstream.body, { status: 200, headers });
 }
