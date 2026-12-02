@@ -13,4 +13,6 @@ Three questions motivate the conditions we run.
 
 \paragraph{Do prompt changes generalize across models?} A prompt tuned against one model can regress others. Running a variant across the matrix is the only way to tell an improvement from an overfit, and it is the reason ablation results are reported per model rather than pooled.
 
-\emph{Conditions and results are populated from the bound snapshot.}
+No recorded override condition appears in this snapshot. One condition varies anyway: the harness build. Table~\ref{tab:builds} gives each model's strict pass rate on the released copperhead and on every rolling build it ran on. The builds differ in provider code (output caps, token accounting, cut-off handling), not in prompts, tools or tasks. A difference between columns is therefore either the harness changing what a model can finish, or run-to-run variation, and at \repeatCount{} repeats per task this table cannot tell the two apart. It records where to look, not a measured effect. Two of its patterns have known causes outside the models. The saved-login route runs the same harness code on every build, so its rows can differ only by variation or by a change behind the login. And a bracketed count marks runs the provider ended (an exhausted account credit, a server error), which leave the rate resting on fewer runs.
+
+\tableBuilds

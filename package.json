@@ -4,7 +4,7 @@
   "private": true,
   "description": "copperbench: a benchmark for language-model agents on verified KiCad hardware design edits",
   "license": "Apache-2.0",
-  "author": "Animesh Chouhan <animeshchouhan@outlook.com>",
+  "author": "Animesh Chouhan <animesh@copperhead.sh>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chouhanindustries/copperbench.git"
@@ -39,7 +39,9 @@
     "typecheck": "tsc --noEmit",
     "lint:md": "markdownlint-cli2 \"**/*.md\" \"#node_modules/**\" \"#fixtures/**/tree/**\" \"#.sandboxes/**\"",
     "paper": "node scripts/build-paper.mjs",
-    "paper:pdf": "node scripts/build-paper.mjs --no-render"
+    "paper:pdf": "node scripts/build-paper.mjs --no-render",
+    "paper:generate": "tsx scripts/paper/generate.ts",
+    "paper:check": "node scripts/paper/check-claims.mjs"
   },
   "devDependencies": {
     "@astrojs/markdown-satteri": "^0.4.0",

@@ -70,8 +70,8 @@
 ## 8. Paper
 
 - [x] 8.1 Scaffold `paper/` with the arXiv preprint LaTeX style, section skeleton, bibliography, and `npm run paper` via `latexmk`
-- [ ] 8.2 Implement `scripts/paper/generate.ts`: emit `paper/generated/macros.tex` and `paper/generated/tables.tex` from a named result snapshot, deterministically, including the provenance block
-- [ ] 8.3 Implement `scripts/paper/check-claims.ts`: fail the build on a literal numeral in results-bearing sections, naming file, line, and text
+- [x] 8.2 Implement `scripts/paper/generate.ts`: emit `paper/generated/macros.tex` and `paper/generated/tables.tex` from a named result snapshot, deterministically, including the provenance block (the snapshot is a commit, named in `paper/snapshot.json` and read with `git archive`)
+- [x] 8.3 Implement `scripts/paper/check-claims.mjs`: fail the build on a literal numeral in results-bearing sections, naming file, line, and text (plain Node, so the paper workflow runs it without an install)
 - [x] 8.4 Write sections 1 to 5 and the threats, limitations, and reproducibility sections from the standard, with results sections wired to generated tables
 - [ ] 8.5 Assemble v1 against the step 7.4 snapshot, with the abstract stating matrix size and absent segments
 - [ ] 8.6 Prepare the arXiv submission bundle and the artifact release pointing at the task suite, records, and runner

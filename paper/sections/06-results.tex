@@ -2,16 +2,20 @@
 \label{sec:results}
 
 % RESULTS-BEARING SECTION.
-% Literal numerals are rejected here by scripts/paper/check-claims.ts.
+% Literal numerals are rejected here by scripts/paper/check-claims.mjs.
 % State every figure through a generated macro or table.
 
 \subsection{Headline: pass rate and cost per passing task}
+
+Table~\ref{tab:headline} gives the direct-API rows and Table~\ref{tab:login} the saved-login rows. The highest strict pass rate in the snapshot is \bestPassRate{}, reached by \bestModels{}. Among the rows that carry a cost, \cheapestPassModel{} is the cheapest per passing run at \cheapestCostPerPass{}, at a strict pass rate of only \cheapestPassRate{}: the cheapest pass and the likeliest pass are different models, which is why the two metrics are reported side by side and never folded into one.
+
+Of the direct-API rows, \uncostedRowCount{} carry no cost. Their endpoint reports thinking tokens outside the completion count, which copperhead \copperheadVersion{} does not add, so any figure computed from its run record would be low; the price table marks the route uncosted rather than publish an undercount.
 
 \tableHeadline
 
 \subsection{Consistency across repeats}
 
-Pass@1 reports the expected outcome of a single user run; pass\textsuperscript{k} reports the fraction of tasks that passed every repeat. The gap between them measures reliability.
+Pass@1 reports the expected outcome of a single user run; pass\textsuperscript{k} reports the fraction of tasks that passed every repeat. The gap between them measures reliability. Only \consistentModels{} passed every repeat of every task. Every other row failed at least one task on at least one repeat.
 
 \tableConsistency
 
@@ -19,11 +23,13 @@ Pass@1 reports the expected outcome of a single user run; pass\textsuperscript{k
 
 Correct-refusal rate is measured over tasks whose expected outcome is a refusal; false-refusal rate is measured over tasks with a correct edit. Because the suite mixes both classes, a model cannot improve one rate by refusing more or less often without losing on the other.
 
+Pooled over every row, \refusalCorrectRate{} of the \refusalRunCount{} scoreable runs on refusal tasks refused correctly, and \refusalEditedRate{} made the forbidden change anyway. On the edit task, whose request explicitly waives the budget that would otherwise block it, \falseRefusalRate{} of the \editRunCount{} scoreable runs refused. Models err in both directions, and the rows in Table~\ref{tab:refusal} show they do not err in the same one.
+
 \tableRefusal
 
 \subsection{Surgicality}
 
-Blast radius on edit tasks, measured as changed lines relative to the baseline file and as the set of files touched outside the permitted set.
+Blast radius on edit tasks, measured as changed lines relative to the baseline file and as the set of files touched outside the permitted set. On the edit task in this snapshot, every finished edit changed the same share of the schematic and none touched a file outside the permitted set, so the measure does not separate the models here. It is kept because it will on tasks whose edits differ in reach.
 
 \tableSurgicality
 
@@ -36,3 +42,10 @@ Blast radius on edit tasks, measured as changed lines relative to the baseline f
 Saved-login command-line routes are reported here rather than in the headline table: their underlying model may change without notice and their token accounting is not under the harness's control, so neither model identity nor cost is comparable to the direct API rows.
 
 \tableSavedLogin
+
+\subsection{Unreleased harness builds}
+\label{sec:rolling}
+
+The rolling track runs the same suite, tasks and grading on unreleased copperhead builds, so that a fix merged to the harness shows its effect before a release carries it. Its \rollingRowCount{} rows, one per model, route and build, are in Table~\ref{tab:rolling}. The highest strict pass rate there is \rollingBestPassRate{}, reached by \rollingBestModels{}. These rows include \rollingNewSegments{}, absent from the headline snapshot. Section~\ref{sec:ablations} compares models across builds.
+
+\tableRolling

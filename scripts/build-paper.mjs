@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findNumerals } from './paper/check-claims.mjs';
 
 const paperDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'paper');
 const renderDir = path.join(paperDir, 'render');
@@ -40,6 +41,15 @@ function run(cmd, args, { tolerate = false } = {}) {
     process.exit(r.status ?? 1);
   }
   return r.status;
+}
+
+// A literal numeral in a results-bearing section fails the build before LaTeX
+// runs (paper/README.md), so no PDF is ever built from a hand-typed figure.
+const numerals = findNumerals(paperDir);
+if (numerals.length > 0) {
+  console.error('check-claims: literal numerals in results-bearing sections; state them through paper/generated/ instead:');
+  for (const h of numerals) console.error(`  ${h.file}:${h.line}: ${h.text}`);
+  process.exit(1);
 }
 
 if (has('latexmk')) {

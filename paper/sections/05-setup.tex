@@ -16,4 +16,8 @@ All figures in this section and those following are generated from the released 
 
 \paragraph{Suites.} The default suite covers do-mode tasks (schematic edits, refusals, and placement and routing on a board) and is bounded per task by turn and wall-clock caps. The full suite adds create-mode tasks, which run a multi-stage pipeline from a product brief and cost substantially more per run, and sync-mode tasks; the runner does not yet execute either in agent mode, so this revision reports do-mode tasks only.
 
+\paragraph{Tasks run.} The agent matrix in this snapshot runs \taskCount{} of the suite's \suiteTaskCount{} tasks, all of them \tiersRun{} tier. The suite's \tiersEmpty{} tiers have tasks that the matrix has not yet run, so the headline tables report one tier only.
+
+\paragraph{Rolling track.} Alongside the headline snapshot, the same suite runs on unreleased copperhead builds from its main branch: \rollingRecordCount{} runs on \rollingBuildCount{} builds (\rollingBuilds{}), reported in Section~\ref{sec:rolling}. They are never merged into the headline tables, because no npm release reproduces them. The rolling track also reaches \rollingNewSegments{}, which the headline snapshot does not.
+
 \paragraph{Environment.} Runs execute against a pinned reference environment; the tool versions above are part of the comparability stamp. Results produced in a different environment remain valid evidence about that environment and are not merged into these tables.

@@ -1,7 +1,8 @@
 // Cloudflare Worker that serves the website (site/dist/) as static assets.
 //
-// Assets only: no Worker script, no bindings, nothing runs at the edge beyond
-// the asset router. Deploys come from Cloudflare's GitHub integration (Workers
+// Every path is a static asset served by the asset router alone, except
+// /paper.pdf: site/worker.ts serves the built whitepaper there, fetched from
+// the `paper-pdf` branch the paper workflow publishes (see that file). Deploys come from Cloudflare's GitHub integration (Workers
 // Builds): the Worker is connected to this repository in the dashboard, and
 // Cloudflare runs `npx wrangler deploy` on every push to main and `npx wrangler
 // versions upload` for every other branch and pull request; the build below
@@ -13,6 +14,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "copperbench",
+  "main": "site/worker.ts",
   "compatibility_date": "2026-09-01",
   // wrangler runs this before every deploy and versions upload, so the deploy
   // does not depend on a build command being set in the dashboard.
@@ -22,9 +24,16 @@
   },
   "assets": {
     "directory": "./site/dist",
+    "binding": "ASSETS",
+    // Only the paper runs the Worker; every other request is a plain asset.
+    "run_worker_first": ["/paper.pdf"],
     // Astro writes index.html and 404.html at the root (build.format "file").
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
+  },
+  "vars": {
+    // The paper workflow's build (.github/workflows/paper.yml).
+    "PAPER_PDF_SOURCE": "https://raw.githubusercontent.com/copperheadhq/copperbench/paper-pdf/copperbench.pdf"
   },
   "observability": {
     "enabled": true

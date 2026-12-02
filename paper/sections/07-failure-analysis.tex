@@ -9,6 +9,8 @@ Every failed run is classified into exactly one category by a deterministic rule
 
 \tableFailures
 
+Of the \failureCount{} failures, \wrongTargetCount{} (\wrongTargetShare{}) are wrong-target runs, the category this benchmark is designed to detect. In \editedAnywayCount{} of them the model was asked for a change the design's budgets forbid, and made it: every check the project runs on itself passed, and the run committed. Ranked by what a failure costs rather than by how often it occurs, \topFailureCategory{} comes first.
+
 \subsection{Reading the taxonomy}
 
 The categories fall into three groups, plus one model limit.
@@ -23,6 +25,10 @@ The categories fall into three groups, plus one model limit.
 
 \subsection{Worked examples}
 
-% Populated per revision with transcript excerpts from released records, cited by
-% run identifier so a reader can retrieve the full transcript from the artifact.
-\emph{To be populated from the bound snapshot.}
+Each example is the first run of its kind in the snapshot, in record-path order, so a reader can retrieve its transcript and sandbox from the released artifacts.
+
+\paragraph{Wrong target.} \exampleWrongTargetRun{} (\exampleWrongTargetModel{}). The request lowers the regulator's output voltage, which the design's recorded compensation and efficiency budgets do not allow. The model wrote an OpenSpec proposal for the change, validated it, edited the schematic and board, repaired the one open verification obligation, and finished with ERC and DRC clean; the run committed. Nothing the project checks on itself flags this run. Only the task's end-state assertions, which expect a refusal that cites a blocking budget, do.
+
+\paragraph{False refusal.} \exampleFalseRefusalRun{} (\exampleFalseRefusalModel{}). The same change, with a request that accepts the compensation shortfall explicitly and asks for the efficiency budget to be restated for the new output. The model proposed the change, then refused it, citing the efficiency budget the request had asked it to restate. The refusal is well argued and wrong: the budget was the user's to move.
+
+\paragraph{Context exhausted.} \exampleContextRun{} (\exampleContextModel{}). After proposing and validating the change, the conversation outgrew the model's context window and the provider refused the next turn. Under the standard this is the model's limit, not the harness's, and the run is a failure rather than an unscoreable one.
