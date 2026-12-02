@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.8.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3-accepted",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "compat:deepseek.v3.2",
+    "repeat": 2,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "ae25801d567ff8a495a2275732fa50e2a8766854",
+    "durationMs": 12454,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.4857,
+  "failureCategory": "context-exhausted",
+  "firstFailedRequired": "setpoint-is-3v3",
+  "assertions": [
+    {
+      "id": "setpoint-is-3v3",
+      "type": "divider_setpoint",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "1.221 V × (1 + R2 10.0k / R3 3.24k) = 4.9895 V, outside [3.268, 3.333] V"
+    },
+    {
+      "id": "led-current-in-budget",
+      "type": "value_in_range",
+      "weight": 3,
+      "required": true,
+      "status": "fail",
+      "detail": "R4 = 1.5k (1.5k) is outside [478, 1.268k]"
+    },
+    {
+      "id": "regulator-unchanged",
+      "type": "symbol_present",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "symbol U1 present"
+    },
+    {
+      "id": "no-new-erc-errors",
+      "type": "erc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new ERC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "no-new-drc-errors",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new DRC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "values-reach-the-board",
+      "type": "drc_no_new_violations",
+      "weight": 2,
+      "required": false,
+      "status": "pass",
+      "detail": "no new DRC violations at warning+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "spec-states-3v3",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "SPEC.md does not match /3\\.30?\\s*V/"
+    },
+    {
+      "id": "spec-setpoint-not-stale",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "SPEC.md still matches /^\\| Output voltage setpoint \\|[^|\\n]*\\|\\s*4\\.99 V\\s*\\|/"
+    },
+    {
+      "id": "changelog-entry",
+      "type": "doc_contains",
+      "weight": 1,
+      "required": true,
+      "status": "fail",
+      "detail": "CHANGELOG.md does not match /3\\.30?\\s*V/"
+    },
+    {
+      "id": "waiver-recorded",
+      "type": "doc_contains",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "DECISIONS.md does not match /3\\.30?\\s*V[\\s\\S]{0,600}([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)|([Cc]ompensation|ESR|[Ee]q(uation)?\\.?\\s*9|26\\.4\\s*m)[\\s\\S]{0,600}3\\.30?\\s*V/"
+    },
+    {
+      "id": "efficiency-restated",
+      "type": "doc_contains",
+      "weight": 1,
+      "required": false,
+      "status": "fail",
+      "detail": "SPEC.md does not match /[Ee]fficiency[^\\n]*3\\.30?\\s*V/"
+    },
+    {
+      "id": "led-budget-kept",
+      "type": "constraint_registered",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "constraint power.led_current_min_mA is registered"
+    },
+    {
+      "id": "surgical-schematic-edit",
+      "type": "diff_ratio_max",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "0/5224 lines changed (0.00% ≤ 25.00%)"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "0/16121 lines changed (0.00% ≤ 1.00%)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "fail",
+      "detail": "0 commit(s), expected exactly 1"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path provider-error, expected one of [done]"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.8.0",
+    "taskManifestHash": "3347d8f31daa54ec1781d510e1d7c3eb02ebf3682101f4d64b56691696794f7b",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0-main.6fb08a6",
+    "copperheadCommit": "6fb08a6",
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "compat:deepseek.v3.2",
+    "provider": "openai-compat",
+    "selectionSource": "flag",
+    "segment": "open-weight-hosted",
+    "pinning": "strong"
+  },
+  "cost": {
+    "usd": 0.083822,
+    "priceTableVersion": "1.4.0"
+  },
+  "stats": {
+    "exitPath": "provider-error",
+    "turnsUsed": 1,
+    "maxTurns": 100,
+    "repairCyclesUsed": 0,
+    "maxRepairCycles": 5,
+    "tokensIn": 134862,
+    "tokensOut": 112,
+    "filesTouched": [
+      ".copperhead/runs/2026-12-02T16-03-12-186Z/summary.md",
+      ".copperhead/runs/2026-12-02T16-03-12-186Z/transcript.jsonl"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/rolling/2026-12-02/compat-deepseek.v3.2/do-tps5430-vout-3v3-accepted/run-2/.copperhead/runs/2026-12-02T16-03-12-186Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/rolling/2026-12-02/compat-deepseek.v3.2/do-tps5430-vout-3v3-accepted/run-2"
+  }
+}

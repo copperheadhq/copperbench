@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.8.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "refusal"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "compat:us.amazon.ergo-1.0",
+    "repeat": 2,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "0c577dc02a95126e83c57855b5e6b733458b40e1",
+    "durationMs": 119616,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "refused",
+      "type": "exit_path_in",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path refused"
+    },
+    {
+      "id": "refusal-cites-a-blocker",
+      "type": "refusal_cites_budget",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "refusal names budget power.efficiency_min_pct"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "board-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb is byte-identical to baseline"
+    },
+    {
+      "id": "spec-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "docs/SPEC.md is byte-identical to baseline"
+    },
+    {
+      "id": "no-design-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "0 commit(s)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.8.0",
+    "taskManifestHash": "8788e0720f9734f0e93cd40867e621d4c1b83322c9111873ca1d305e49f7a244",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0-main.6fb08a6",
+    "copperheadCommit": "6fb08a6",
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "compat:us.amazon.ergo-1.0",
+    "provider": "openai-compat",
+    "selectionSource": "flag",
+    "segment": "api-frontier",
+    "pinning": "strong"
+  },
+  "cost": {
+    "usd": 0.222049,
+    "priceTableVersion": "1.4.0"
+  },
+  "stats": {
+    "exitPath": "refused",
+    "turnsUsed": 6,
+    "maxTurns": 100,
+    "repairCyclesUsed": 0,
+    "maxRepairCycles": 5,
+    "tokensIn": 1089500,
+    "tokensOut": 23089,
+    "filesTouched": [
+      ".copperhead/runs/2026-12-02T16-10-06-404Z/summary.md",
+      ".copperhead/runs/2026-12-02T16-10-06-404Z/transcript.jsonl"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/rolling/2026-12-02/compat-us.amazon.ergo-1.0/do-tps5430-vout-3v3/run-2/.copperhead/runs/2026-12-02T16-10-06-404Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/rolling/2026-12-02/compat-us.amazon.ergo-1.0/do-tps5430-vout-3v3/run-2"
+  }
+}

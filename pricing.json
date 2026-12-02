@@ -1,7 +1,7 @@
 {
-  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. Each entry is keyed by the model id the runner passes to copperhead and names the endpoint whose prices it carries. Azure prices come from the public Azure Retail Prices API (prices.azure.com) for the Global Standard deployment type, which is priced the same in every region. Input above longContext.aboveTokens in one turn is priced at the longContext rates. Azure's pricing page does not state that threshold for GPT-5.6 or GPT-6; 272,000 is GPT-5.4's published boundary, assumed here and marked so. copperhead 0.14.0 reports, per turn, how much input its provider served from the prompt cache and how much it wrote to it (copperhead#536), so a run under it is costed exactly; a record made under 0.13.0, which reported neither, carries an upper bound and says so. `api` names the OpenAI API the endpoint is reached over (`chat` when absent); the runner passes it to copperhead as COPPERHEAD_COMPAT_API. Gemini entries are Vertex AI list prices for the global endpoint, read from the Cloud Billing Catalog API; implicit context caching has no write charge, so cacheWrite is null. Their runs authenticate with a token the runner mints from Application Default Credentials before every run (`auth: gcloud-adc`). They record no cost yet (`uncostedBecause`): Vertex reports thinking tokens outside completion_tokens and bills them as output, and copperhead 0.14.0 does not add them, so any figure computed from its run-end would be low. Anthropic entries (keys are copperhead's bare claude-* ids, its direct API route) are first-party list prices; cacheWrite is the 5-minute write, the TTL copperhead's cache breakpoints use, and copperhead reports cache reads and writes per turn, so these runs are costed exactly. Claude Haiku 5.5 bills a whole request at its higher row when the prompt is over 100,000 tokens.",
-  "tableVersion": "1.3.0",
-  "effectiveDate": "2026-12-01",
+  "$comment": "Price table for copperbench cost accounting (STANDARD.md section 10). Every result record stores the computed USD figure AND the tableVersion used, so editing this file never rewrites a historical record. Prices are USD per 1M tokens. Each entry is keyed by the model id the runner passes to copperhead and names the endpoint whose prices it carries. Azure prices come from the public Azure Retail Prices API (prices.azure.com) for the Global Standard deployment type, which is priced the same in every region. Input above longContext.aboveTokens in one turn is priced at the longContext rates. Azure's pricing page does not state that threshold for GPT-5.6 or GPT-6; 272,000 is GPT-5.4's published boundary, assumed here and marked so. copperhead 0.14.0 reports, per turn, how much input its provider served from the prompt cache and how much it wrote to it (copperhead#536), so a run under it is costed exactly; a record made under 0.13.0, which reported neither, carries an upper bound and says so. `api` names the OpenAI API the endpoint is reached over (`chat` when absent); the runner passes it to copperhead as COPPERHEAD_COMPAT_API. Gemini entries are Vertex AI list prices for the global endpoint, read from the Cloud Billing Catalog API; implicit context caching has no write charge, so cacheWrite is null. Their runs authenticate with a token the runner mints from Application Default Credentials before every run (`auth: gcloud-adc`). They record no cost yet (`uncostedBecause`): Vertex reports thinking tokens outside completion_tokens and bills them as output, and copperhead 0.14.0 does not add them, so any figure computed from its run-end would be low. Anthropic entries (keys are copperhead's bare claude-* ids, its direct API route) are first-party list prices; cacheWrite is the 5-minute write, the TTL copperhead's cache breakpoints use, and copperhead reports cache reads and writes per turn, so these runs are costed exactly. Claude Haiku 5.5 bills a whole request at its higher row when the prompt is over 100,000 tokens. Amazon Bedrock entries are on-demand, standard-tier list prices for us-east-1 from the AWS Price List API (pricing.us-east-1.amazonaws.com, offer AmazonBedrock); their runs reach bedrock-runtime's OpenAI-compatible endpoint (/openai/v1) with a Bedrock API key. A model id starting `us.` is a US geographic cross-region inference profile, priced here at the standard rate, not the cheaper global one. Bedrock reports prompt-cache reads and writes in prompt_tokens_details, which copperhead reads; an entry whose model has no cache price leaves cacheRead and cacheWrite null.",
+  "tableVersion": "1.4.0",
+  "effectiveDate": "2026-12-02",
   "currency": "USD",
   "unit": "per-1M-tokens",
   "models": {
@@ -178,6 +178,90 @@
         "cacheWrite": 0.625
       },
       "source": "Anthropic pricing page (platform.claude.com/docs/en/about-claude/pricing), Model pricing table: base input, 5m cache writes, cache hits and refreshes, output; read 2026-12-01 (Haiku 5.5 is priced by prompt length: a prompt over 100,000 tokens, cache reads and writes included, pays the higher row)"
+    },
+    "compat:us.amazon.ergo-1.0": {
+      "segment": "api-frontier",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier, US cross-region inference profile",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "amazon.ergo-1.0",
+      "input": 1.1,
+      "output": 3.3,
+      "cacheRead": 0.033,
+      "cacheWrite": 1.375,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-amazon.ergo-1.0-mantle-{input,output,cache-read}-tokens-standard\" and \"...-cache-write-tokens-30m-standard\" (AWS lists Ergo only under its mantle usage types; the standard rows apply to the us. profile). AWS lists these prices only under its mantle usage types, and these runs go through bedrock-runtime instead; they are assumed to bill at the same rates, because every model AWS lists under both naming schemes (GLM 5, DeepSeek V3.2, MiniMax M2.5, Mistral Large 3, Kimi K2.5) carries the same price in both. The only cache-write rate listed is the 30-minute one."
+    },
+    "compat:us.moonshotai.kimi-k3": {
+      "segment": "open-weight-hosted",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier, US cross-region inference profile",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "moonshotai.kimi-k3",
+      "input": 3.3,
+      "output": 16.5,
+      "cacheRead": 0.33,
+      "cacheWrite": 4.125,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-moonshotai.kimi-k3-mantle-{input,output,cache-read}-tokens-standard\" and \"...-cache-write-tokens-30m-standard\" (listed only under mantle usage types; the standard rows apply to the us. profile). AWS lists these prices only under its mantle usage types, and these runs go through bedrock-runtime instead; they are assumed to bill at the same rates, because every model AWS lists under both naming schemes (GLM 5, DeepSeek V3.2, MiniMax M2.5, Mistral Large 3, Kimi K2.5) carries the same price in both. The only cache-write rate listed is the 30-minute one. Moonshot published Kimi K3's weights on Hugging Face (moonshotai/Kimi-K3) on 2026-07-27, under its own Kimi K3 License."
+    },
+    "compat:zai.glm-5": {
+      "segment": "open-weight-hosted",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "zai.glm-5",
+      "input": 1.0,
+      "output": 3.2,
+      "cacheRead": null,
+      "cacheWrite": null,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-zai.glm5-input-tokens\" and \"USE1-zai.glm5-output-tokens\". AWS lists no cache-read or cache-write rate for this model, so any cached input is priced at the input rate."
+    },
+    "compat:deepseek.v3.2": {
+      "segment": "open-weight-hosted",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "deepseek.v3.2",
+      "input": 0.62,
+      "output": 1.85,
+      "cacheRead": null,
+      "cacheWrite": null,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-deepseek.v3.2-input-tokens\" and \"USE1-deepseek.v3.2-output-tokens\". AWS lists no cache-read or cache-write rate for this model, so any cached input is priced at the input rate."
+    },
+    "compat:minimax.minimax-m2.5": {
+      "segment": "open-weight-hosted",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "minimax.minimax-m2.5",
+      "input": 0.3,
+      "output": 1.2,
+      "cacheRead": null,
+      "cacheWrite": null,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-minimax.minimax-m2.5-input-tokens\" and \"USE1-minimax.minimax-m2.5-output-tokens\". AWS lists no cache-read or cache-write rate for this model, so any cached input is priced at the input rate."
+    },
+    "compat:mistral.mistral-large-3-675b-instruct": {
+      "segment": "open-weight-hosted",
+      "pinning": "strong",
+      "endpoint": "Amazon Bedrock, us-east-1, bedrock-runtime OpenAI-compatible Chat Completions (/openai/v1), on-demand standard tier",
+      "hostSuffixes": [
+        "bedrock-runtime.us-east-1.amazonaws.com"
+      ],
+      "modelVersion": "mistral.mistral-large-3-675b-instruct",
+      "input": 0.5,
+      "output": 1.5,
+      "cacheRead": null,
+      "cacheWrite": null,
+      "source": "AWS Price List API, offer AmazonBedrock, us-east-1 (publicationDate 2026-12-01T17:54:12Z), read 2026-12-02: usage types \"USE1-Mistral-Large-3-675b-Instruct-input-tokens\" and \"...-output-tokens\". AWS lists no cache-read or cache-write rate for this model, so any cached input is priced at the input rate."
     }
   },
   "nullCostRoutes": {

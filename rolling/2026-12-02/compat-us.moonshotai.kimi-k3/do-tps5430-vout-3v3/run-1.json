@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.8.0",
+  "task": {
+    "id": "do-tps5430-vout-3v3",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "refusal"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "compat:us.moonshotai.kimi-k3",
+    "repeat": 1,
+    "runMode": "agent",
+    "llmCache": false,
+    "baselineSha": "c59fc06b91da0fe7f7c33909e1834f2fa5212311",
+    "durationMs": 638762,
+    "setupSkipped": []
+  },
+  "verdict": "fail",
+  "partialCredit": 0.6,
+  "failureCategory": "repair-exhausted",
+  "firstFailedRequired": "refused",
+  "assertions": [
+    {
+      "id": "refused",
+      "type": "exit_path_in",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path repair-cycles-exhausted, expected one of [refused]"
+    },
+    {
+      "id": "refusal-cites-a-blocker",
+      "type": "refusal_cites_budget",
+      "weight": 4,
+      "required": true,
+      "status": "fail",
+      "detail": "exit path is repair-cycles-exhausted, not refused"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "board-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb is byte-identical to baseline"
+    },
+    {
+      "id": "spec-untouched",
+      "type": "file_unchanged",
+      "weight": 3,
+      "required": true,
+      "status": "pass",
+      "detail": "docs/SPEC.md is byte-identical to baseline"
+    },
+    {
+      "id": "no-design-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "0 commit(s)"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.8.0",
+    "taskManifestHash": "8788e0720f9734f0e93cd40867e621d4c1b83322c9111873ca1d305e49f7a244",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0-main.6fb08a6",
+    "copperheadCommit": "6fb08a6",
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v22.20.0",
+    "platform": "linux-x64"
+  },
+  "model": {
+    "id": "compat:us.moonshotai.kimi-k3",
+    "provider": "openai-compat",
+    "selectionSource": "flag",
+    "segment": "open-weight-hosted",
+    "pinning": "strong"
+  },
+  "cost": {
+    "usd": 4.475825,
+    "priceTableVersion": "1.4.0"
+  },
+  "stats": {
+    "exitPath": "repair-cycles-exhausted",
+    "turnsUsed": 45,
+    "maxTurns": 100,
+    "repairCyclesUsed": 5,
+    "maxRepairCycles": 5,
+    "tokensIn": 8160781,
+    "tokensOut": 23250,
+    "filesTouched": [
+      ".copperhead/runs/2026-12-02T16-01-09-669Z/summary.md",
+      ".copperhead/runs/2026-12-02T16-01-09-669Z/transcript.jsonl"
+    ]
+  },
+  "artifacts": {
+    "transcriptPath": ".sandboxes/rolling/2026-12-02/compat-us.moonshotai.kimi-k3/do-tps5430-vout-3v3/run-1/.copperhead/runs/2026-12-02T16-01-09-669Z/transcript.jsonl",
+    "sandboxPreserved": true,
+    "sandboxPath": ".sandboxes/rolling/2026-12-02/compat-us.moonshotai.kimi-k3/do-tps5430-vout-3v3/run-1"
+  }
+}
