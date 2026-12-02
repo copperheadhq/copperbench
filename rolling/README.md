@@ -30,6 +30,10 @@ Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Eve
 
 - Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the Anthropic API.
 - gemini-4-argon and gemini-4-hydrogen on Vertex AI, with costs.
+- gpt-5.6-sol, gpt-6-astra and gpt-5.4-mini on Azure OpenAI, with costs.
+- Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the saved Claude login (`claude-code:` models), which records no cost.
+
+The build changes only copperhead's Anthropic API and OpenAI-compatible providers, so the saved-login route runs v0.14.0's code: any difference between its rows here and on the leaderboard is run-to-run variation.
 
 The Anthropic account ran out of credit at 09:14 UTC on 2 December, partway through the run. Six Claude runs stopped on the API's credit error before they could finish:
 
