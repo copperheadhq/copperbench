@@ -339,9 +339,11 @@ describe('the rolling records (D31)', () => {
     for (const { record, relPath } of loadRecords(rolling)) {
       expect(validate(record), `${relPath}: ${JSON.stringify(validate.errors)}`).toBe(true);
       expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(true);
+      if (record.artifacts?.sandboxPath) expect(record.artifacts.sandboxPath, relPath).toMatch(/^\.sandboxes\/rolling\//);
     }
     for (const { record, relPath } of loadRecords(path.join(REPO, 'results'))) {
       expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(false);
+      if (record.artifacts?.sandboxPath) expect(record.artifacts.sandboxPath, relPath).not.toMatch(/^\.sandboxes\/rolling\//);
     }
   });
 

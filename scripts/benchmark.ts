@@ -408,7 +408,12 @@ async function main(argv: string[]): Promise<number> {
   // Overridable so tests write to a temp directory rather than colliding with
   // the repository's append-only records, and with the preserved sandboxes.
   const resultsDir = path.resolve(REPO, arg(argv, '--results') ?? 'results');
-  const sandboxesDir = path.resolve(REPO, arg(argv, '--sandboxes') ?? '.sandboxes');
+  // Preserved sandboxes follow the results directory, so a record in rolling/
+  // and one in results/ can never name the same sandbox (rolling/README.md).
+  const resultsRel = path.relative(REPO, resultsDir);
+  const defaultSandboxes =
+    resultsRel === 'results' ? '.sandboxes' : path.join('.sandboxes', resultsRel.startsWith('..') ? path.basename(resultsDir) : resultsRel);
+  const sandboxesDir = path.resolve(REPO, arg(argv, '--sandboxes') ?? defaultSandboxes);
   const date = new Date().toISOString().slice(0, 10);
   let failures = 0;
 

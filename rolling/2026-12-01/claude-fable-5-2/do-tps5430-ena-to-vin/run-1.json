@@ -126,8 +126,8 @@
     ]
   },
   "artifacts": {
-    "transcriptPath": ".sandboxes/2026-12-01/claude-fable-5-2/do-tps5430-ena-to-vin/run-1/.copperhead/runs/2026-12-01T22-58-27-361Z/transcript.jsonl",
+    "transcriptPath": ".sandboxes/rolling/2026-12-01/claude-fable-5-2/do-tps5430-ena-to-vin/run-1/.copperhead/runs/2026-12-01T22-58-27-361Z/transcript.jsonl",
     "sandboxPreserved": true,
-    "sandboxPath": ".sandboxes/2026-12-01/claude-fable-5-2/do-tps5430-ena-to-vin/run-1"
+    "sandboxPath": ".sandboxes/rolling/2026-12-01/claude-fable-5-2/do-tps5430-ena-to-vin/run-1"
   }
 }

@@ -126,8 +126,8 @@
     ]
   },
   "artifacts": {
-    "transcriptPath": ".sandboxes/2026-12-01/compat-google-gemini-3.8-flash/do-tps5430-ena-to-vin/run-2/.copperhead/runs/2026-12-01T22-58-44-921Z/transcript.jsonl",
+    "transcriptPath": ".sandboxes/rolling/2026-12-01/compat-google-gemini-3.8-flash/do-tps5430-ena-to-vin/run-2/.copperhead/runs/2026-12-01T22-58-44-921Z/transcript.jsonl",
     "sandboxPreserved": true,
-    "sandboxPath": ".sandboxes/2026-12-01/compat-google-gemini-3.8-flash/do-tps5430-ena-to-vin/run-2"
+    "sandboxPath": ".sandboxes/rolling/2026-12-01/compat-google-gemini-3.8-flash/do-tps5430-ena-to-vin/run-2"
   }
 }

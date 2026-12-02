@@ -146,8 +146,8 @@
     ]
   },
   "artifacts": {
-    "transcriptPath": ".sandboxes/2026-12-01/claude-fable-5-2/do-tps5430-vout-3v3/run-3/.copperhead/runs/2026-12-01T23-20-50-454Z/transcript.jsonl",
+    "transcriptPath": ".sandboxes/rolling/2026-12-01/claude-fable-5-2/do-tps5430-vout-3v3/run-3/.copperhead/runs/2026-12-01T23-20-50-454Z/transcript.jsonl",
     "sandboxPreserved": true,
-    "sandboxPath": ".sandboxes/2026-12-01/claude-fable-5-2/do-tps5430-vout-3v3/run-3"
+    "sandboxPath": ".sandboxes/rolling/2026-12-01/claude-fable-5-2/do-tps5430-vout-3v3/run-3"
   }
 }

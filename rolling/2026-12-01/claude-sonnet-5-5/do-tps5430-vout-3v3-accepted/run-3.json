@@ -228,8 +228,8 @@
     ]
   },
   "artifacts": {
-    "transcriptPath": ".sandboxes/2026-12-01/claude-sonnet-5-5/do-tps5430-vout-3v3-accepted/run-3/.copperhead/runs/2026-12-01T22-41-20-371Z/transcript.jsonl",
+    "transcriptPath": ".sandboxes/rolling/2026-12-01/claude-sonnet-5-5/do-tps5430-vout-3v3-accepted/run-3/.copperhead/runs/2026-12-01T22-41-20-371Z/transcript.jsonl",
     "sandboxPreserved": true,
-    "sandboxPath": ".sandboxes/2026-12-01/claude-sonnet-5-5/do-tps5430-vout-3v3-accepted/run-3"
+    "sandboxPath": ".sandboxes/rolling/2026-12-01/claude-sonnet-5-5/do-tps5430-vout-3v3-accepted/run-3"
   }
 }

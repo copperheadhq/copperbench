@@ -146,8 +146,8 @@
     ]
   },
   "artifacts": {
-    "transcriptPath": ".sandboxes/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-1/.copperhead/runs/2026-12-01T22-59-33-399Z/transcript.jsonl",
+    "transcriptPath": ".sandboxes/rolling/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-1/.copperhead/runs/2026-12-01T22-59-33-399Z/transcript.jsonl",
     "sandboxPreserved": true,
-    "sandboxPath": ".sandboxes/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-1"
+    "sandboxPath": ".sandboxes/rolling/2026-12-01/compat-google-gemini-4-hydrogen/do-tps5430-vout-3v3/run-1"
   }
 }

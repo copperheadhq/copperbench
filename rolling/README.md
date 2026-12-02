@@ -40,4 +40,4 @@ Every record from this build names `priceTableVersion` `1.3.0-test`. That table,
 npm run benchmark -- --mode agent --model claude-opus-5-5 --task do-tps5430-vout-3v3 --repeats 3 --results rolling
 ```
 
-Keep the preserved sandboxes under `.sandboxes/`, as for any agent run, and check every failure against its transcript before committing.
+The runner keeps each run's sandbox under `.sandboxes/rolling/`, so a rolling record never names a sandbox that a release record also uses. Check every failure against its transcript before committing.
