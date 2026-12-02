@@ -372,6 +372,8 @@ Records are **append-only**: never edited after write. Each is self-describing e
 
 Before any artifact is written under `results/`, it is scanned against the credential pattern set (section 6.1). A match **hard-fails the run**; it is not scrubbed silently. AC-4.1 already covers transcripts at write time, but only for the patterns copperhead knows, so this scan is the backstop rather than a duplicate, and benchmark output is the surface most likely to be published.
 
+**Rolling results.** Runs on an unreleased copperhead build go to `rolling/<date>/<model>/<task-id>/run-<n>.json` instead, never `results/`. They use the same schema, suite, grading and append-only rule. `comparability.copperheadVersion` names the release the build follows and its commit (`<release>-main.<commit>`), because no npm version reproduces it. They are published apart from the leaderboard, one row per build, and the next suite's runs on a release replace them there (`rolling/README.md`).
+
 `LEADERBOARD.md` is **generated** from those records, carries generated-file markers, and states the suite version, snapshot date, and record count it summarizes. A check fails when the committed file differs from a regeneration from the committed records. The product treats a doc disagreeing with its source as a build failure; the repository's own claims get the same treatment.
 
 ---

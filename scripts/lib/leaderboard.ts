@@ -345,7 +345,10 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
   for (const rec of records) {
     if (isHarness(rec)) continue;
     const model = rec.record.model?.id ?? rec.record.run.model;
-    const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}`;
+    // One row per build as well: the release leaderboard pins a single copperhead
+    // version, so this changes nothing there, and the rolling one (rolling/) keeps
+    // each unreleased build in its own row.
+    const key = `${model}\u0000${segmentOf(rec) ?? ''}\u0000${rec.record.model?.pinning ?? ''}\u0000${rec.record.comparability.copperheadVersion}`;
     byRoute.set(key, [...(byRoute.get(key) ?? []), rec]);
   }
 
@@ -386,7 +389,10 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
       records: recs.length,
       costPerTask: costUsd === null ? null : costUsd / recs.length,
       costedRuns: costs.filter((c) => c !== null).length,
-      uncostedBecause: priceOf(pricing, first.record.model?.id ?? first.record.run.model)?.uncostedBecause ?? null,
+      // Only a route whose runs carry no cost at all: a rolling build that can
+      // price the route (copperhead#540 for Gemini) records costs despite the mark.
+      uncostedBecause:
+        costs.some((c) => c !== null) ? null : (priceOf(pricing, first.record.model?.id ?? first.record.run.model)?.uncostedBecause ?? null),
       meanDurationMs: mean(scored.map((r) => r.record.run.durationMs)),
       meanTokensOut: mean(tokensOut),
       minRunsPerTask: Math.min(...perTask.values()),

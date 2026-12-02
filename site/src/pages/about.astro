@@ -69,6 +69,15 @@ const TIER_BLURB: Record<Tier, string> = {
         </p>
       </section>
 
+      <section class="section" id="rolling">
+        <h2 class="section-title">Releases and rolling results</h2>
+        <p class="section-lead">
+          The leaderboard only uses copperhead releases, so anyone can reproduce a result from an npm version. Runs on unreleased
+          builds from copperhead's main branch are published separately on the <a href={to(at, 'rolling')}>Rolling</a> page,
+          one row per build. They are kept out of the leaderboard until a release includes those changes.
+        </p>
+      </section>
+
       <section class="section" id="routes">
         <h2 class="section-title">Routes and cost</h2>
         <p class="section-lead">

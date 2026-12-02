@@ -185,7 +185,9 @@ export function stamp(repoRoot: string, input: RecordInput): ComparabilityStamp 
     taskManifestHash: input.taskManifestHash,
     fixtureSha256: input.fixtureSha256,
     copperheadVersion: copperheadVersion(repoRoot),
-    copperheadCommit: null,
+    // A rolling build is labelled <release>-main.<commit> (rolling/README.md);
+    // a release names no commit here.
+    copperheadCommit: /-main\.([0-9a-f]{7,40})$/.exec(copperheadVersion(repoRoot))?.[1] ?? null,
     kicadCliVersion: detectKicadCliVersion(),
     nodeVersion: process.version,
     platform: `${process.platform}-${process.arch}`,

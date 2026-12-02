@@ -329,6 +329,44 @@ describe('harnessTable', () => {
   });
 });
 
+describe('the rolling records (D31)', () => {
+  const rolling = path.join(REPO, 'rolling');
+  const isRolling = (v: string) => /-main\.[0-9a-f]{7,}$/.test(v);
+
+  it('are schema-valid and each names an unreleased build, while results/ names only releases', () => {
+    const schema = JSON.parse(readFileSync(path.join(REPO, 'schema/result.schema.json'), 'utf8'));
+    const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
+    for (const { record, relPath } of loadRecords(rolling)) {
+      expect(validate(record), `${relPath}: ${JSON.stringify(validate.errors)}`).toBe(true);
+      expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(true);
+      if (record.artifacts?.sandboxPath) expect(record.artifacts.sandboxPath, relPath).toMatch(/^\.sandboxes\/rolling\//);
+    }
+    for (const { record, relPath } of loadRecords(path.join(REPO, 'results'))) {
+      expect(isRolling(record.comparability.copperheadVersion), relPath).toBe(false);
+      if (record.artifacts?.sandboxPath) expect(record.artifacts.sandboxPath, relPath).not.toMatch(/^\.sandboxes\/rolling\//);
+    }
+  });
+
+  it('keep one row per model and build, and each board holds only its own kind of build', () => {
+    const rl = buildLeaderboard(REPO, rolling);
+    const keys = rl.overall.map((r) => `${r.model} ${r.segment} ${r.copperheadVersions.join(',')}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const r of rl.overall) {
+      expect(r.copperheadVersions).toHaveLength(1);
+      expect(r.copperheadVersions.every(isRolling)).toBe(true);
+    }
+    const facts = collectFacts(REPO);
+    for (const r of facts.leaderboard.overall) expect(r.copperheadVersions.some(isRolling)).toBe(false);
+    expect(facts.rolling.overall.length).toBe(rl.overall.length);
+  });
+
+  it('mark a route uncosted only when none of its runs carries a cost', () => {
+    for (const board of [buildLeaderboard(REPO, rolling), buildLeaderboard(REPO, path.join(REPO, 'results'))]) {
+      for (const r of board.overall) if (r.costedRuns > 0) expect(r.uncostedBecause, r.model).toBeNull();
+    }
+  });
+});
+
 describe('the checked-in records', () => {
   it('names why a route records no cost, from its price entry, and only for such a route', () => {
     const lb = buildLeaderboard(REPO, path.join(REPO, 'results'));

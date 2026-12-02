@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
+import Leaderboard from '../components/Leaderboard.astro';
+import Footer from '../components/Footer.astro';
+import { facts } from '../lib/facts';
+import { github, to } from '../lib/links';
+
+const at = Astro.url.pathname;
+const rl = facts.rolling;
+const builds = [...new Set(rl.overall.flatMap((r) => r.copperheadVersions))].sort();
+// Rolling records from an earlier suite stay in rolling/ but are not ranked
+// against today's tasks; say so rather than show an empty table unexplained.
+const earlier = rl.snapshot.incomparable;
+---
+
+<Base
+  title="Rolling results · copperbench"
+  description="Runs on unreleased copperhead builds from its main branch, published as they happen and kept apart from the release leaderboard."
+>
+  <Sidebar />
+  <div class="main">
+    <div class="container">
+      <section class="section" id="rolling-intro">
+        <h1 class="section-title">Rolling results</h1>
+        <p class="section-lead">
+          The <a href={to(at, '')}>leaderboard</a> only uses copperhead releases: each of its records names an npm version
+          that anyone can install to reproduce the result. This page shows runs on <b>unreleased</b> builds from copperhead's
+          main branch, published as they happen. A build is labelled with the release it follows and its commit, for
+          example <code>0.14.0-main.ab1d83c</code>. These runs use the same suite, tasks and grading as the leaderboard, but
+          they cannot be reproduced from npm until a release includes those changes. They are kept out of the leaderboard,
+          and the next release's suite replaces them there.
+        </p>
+        <p class="section-lead">
+          {builds.length > 0 ? <>Builds shown: {builds.map((b, i) => <>{i > 0 && ', '}<code>{b}</code></>)}.</> : <>No rolling run is on the current suite ({rl.suiteVersion}) yet.</>}
+          {earlier > 0 && <> {earlier} rolling record{earlier === 1 ? ' is' : 's are'} from an earlier suite or task version and not ranked here.</>}
+          {' '}The records, and how a rolling run is made, are in <a href={github('rolling')}>rolling/</a>.
+        </p>
+      </section>
+      <Leaderboard board={rl} rolling />
+    </div>
+    <Footer />
+  </div>
+</Base>

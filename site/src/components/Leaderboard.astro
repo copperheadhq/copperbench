@@ -4,16 +4,26 @@
 // numbers are made, what counts as comparable and why cost is sometimes absent
 // all live on the About page. Rows come from leaderboard.ts; nothing is
 // computed here beyond formatting.
-import { TIERS, type Row } from '../../../scripts/lib/leaderboard.ts';
+import { TIERS, type Leaderboard, type Row } from '../../../scripts/lib/leaderboard.ts';
 import { costTitle, duration, labels, route, tokens, usd } from '../lib/board';
 import LeaderboardChart from './LeaderboardChart.astro';
 import ScoreStrip from './ScoreStrip.astro';
 import { capitalize, facts, plural } from '../lib/facts';
-import { to } from '../lib/links';
+import { github, to } from '../lib/links';
 
+interface Props {
+  /** The board to show: the release leaderboard by default, or the rolling one. */
+  board?: Leaderboard;
+  /** Rolling rows name the copperhead build they ran on. */
+  rolling?: boolean;
+}
+const { board, rolling = false } = Astro.props;
 const at = Astro.url.pathname;
-const lb = facts.leaderboard;
-const tasksIn = (tier: string | null) => facts.tasks.filter((t) => tier === null || t.tier === tier).length;
+const lb = board ?? facts.leaderboard;
+// A rolling board covers only the tasks its runs did; the release board, the whole suite.
+const ran = new Set(lb.overall.flatMap((r) => r.tasks));
+const tasksIn = (tier: string | null) =>
+  facts.tasks.filter((t) => (tier === null || t.tier === tier) && (!rolling || ran.has(t.id))).length;
 
 const views = [
   { id: 'all', label: 'All tasks', rows: lb.overall, tasks: tasksIn(null) },
@@ -61,7 +71,7 @@ const rankOf = (rows: Row[], i: number) => rows.findIndex((x) => x.strictPassRat
                   <td class="rank num">{rankOf(v.rows, rank)}</td>
                   <td>
                     <span class="model" title={r.model}>{labels(v.rows)[rank]}</span>
-                    <span class="model-route">{route(r.segment)}{r.minRunsPerTask === 1 && <span class="single" title="At least one task has only one run; the score is preliminary"> · single run</span>}</span>
+                    <span class="model-route">{route(r.segment)}{rolling && <span class="build" title="The unreleased copperhead build these runs used"> · copperhead {r.copperheadVersions.join(', ')}</span>}{r.minRunsPerTask === 1 && <span class="single" title="At least one task has only one run; the score is preliminary"> · single run</span>}</span>
                   </td>
                   <td class="right score"><ScoreStrip row={r} /></td>
                   <td class="right num secondary" title={r.unscoreable > 0 ? `${plural(r.unscoreable, 'run')} could not be scored` : undefined}>
@@ -85,7 +95,7 @@ const rankOf = (rows: Row[], i: number) => rows.findIndex((x) => x.strictPassRat
     repeats scored that value), and the copper tick marks the overall score. Time and output tokens per run are shown for reference
     and do not affect rank.
     {singleRun && ' Rows marked single run include at least one task with only one run, and their scores are preliminary.'}
-    {' '}<a href={to(at, 'about')}>How it's scored</a> · <a href={to(at, 'tasks')}>The tasks</a> · <a href={to(at, 'results')}>Every run</a>
+    {' '}<a href={to(at, 'about')}>How it's scored</a> · <a href={to(at, 'tasks')}>The tasks</a> · {rolling ? <a href={github('rolling')}>Every rolling run</a> : <a href={to(at, 'results')}>Every run</a>}
   </p>
 
   {views.map((v, i) => (
