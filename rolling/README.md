@@ -22,7 +22,7 @@ They are append-only, the same as `results/`.
 
 ## The runs here
 
-Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Every record from them names `priceTableVersion` `1.3.0-test`. That table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
+Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Every costed record from them names `priceTableVersion` `1.3.0-test`; the saved-login records carry no cost and no table version, as on the leaderboard. That table, committed as [`pricing-history/1.3.0-test.json`](../pricing-history/1.3.0-test.json), has pricing.json 1.3.0's prices without the `uncostedBecause` mark on the Gemini entries. Release runs still carry that mark, because copperhead 0.14.0 undercounts Gemini output. gemini-3.8-flash is not being rerun for now, because its 100-turn runs use too many tokens.
 
 ### 0.14.0-main.6fb08a6
 
@@ -30,13 +30,17 @@ Both builds ran under suite 0.8.0 (100 turns, 7,200 s), three runs per task. Eve
 
 - Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the Anthropic API.
 - gemini-4-argon and gemini-4-hydrogen on Vertex AI, with costs.
+- gpt-5.6-sol, gpt-6-astra and gpt-5.4-mini on Azure OpenAI, with costs.
+- Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5 on the saved Claude login (`claude-code:` models), which records no cost.
 
-The Anthropic account ran out of credit at 09:14 UTC on 2 December, partway through the run. Six Claude runs stopped on the API's credit error before they could finish:
+The build changes only copperhead's Anthropic API and OpenAI-compatible providers, so the saved-login route runs the same copperhead code as v0.14.0, and #540 and #543 do not explain any difference between its rows here and on the leaderboard. That leaves run-to-run variation, or a change under the login: the route is weakly pinned (STANDARD.md section 10), because the model behind a saved login can change without notice.
+
+The Anthropic API account ran out of credit at 09:14 UTC on 2 December, partway through the run. Six Claude runs on the API stopped on its credit error before they could finish:
 
 - Fable's three `do-tps5430-vout-3v3-accepted` runs and its third `do-tps5430-vout-3v3` run.
 - Sonnet's second and third `do-tps5430-vout-3v3-accepted` runs.
 
-They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, and enter no pass rate. So Fable's row for this build scores 5 runs and Sonnet's 7, and the runs they lost were mostly on the edit task they usually pass. Read those two rows with that in mind. More runs on this build, under a later date, would join the same rows.
+They are recorded as unscoreable (exit path `provider-error`), as STANDARD.md section 7 requires, and enter no pass rate. So Fable's Anthropic API row for this build scores 5 runs and Sonnet's 7, and the runs they lost were mostly on the edit task they usually pass. Read those two rows with that in mind. The saved-login runs came later and were unaffected: their Fable and Sonnet rows score all 9 runs. More runs on this build, under a later date, would join the same rows.
 
 ### 0.14.0-main.ab1d83c
 
