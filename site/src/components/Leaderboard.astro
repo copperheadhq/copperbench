@@ -5,7 +5,7 @@
 // all live on the About page. Rows come from leaderboard.ts; nothing is
 // computed here beyond formatting.
 import { TIERS, type Row } from '../../../scripts/lib/leaderboard.ts';
-import { costTitle, labels, route, usd } from '../lib/board';
+import { costTitle, duration, labels, route, tokens, usd } from '../lib/board';
 import LeaderboardChart from './LeaderboardChart.astro';
 import ScoreStrip from './ScoreStrip.astro';
 import { capitalize, facts, plural } from '../lib/facts';
@@ -20,9 +20,6 @@ const views = [
   ...TIERS.map((t) => ({ id: t, label: capitalize(t), rows: lb.tiers[t], tasks: tasksIn(t) })),
 ];
 
-const duration = (ms: number | null) =>
-  ms === null ? '–' : ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${(ms / 60_000).toFixed(ms < 600_000 ? 1 : 0)} min`;
-const tokens = (n: number | null) => (n === null ? '–' : n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${Math.round(n)}`);
 
 const singleRun = views.some((v) => v.rows.some((r) => r.minRunsPerTask === 1));
 // Competition ranking: rows with the same score share a rank. Cost breaks ties

@@ -6,14 +6,20 @@
 // columns. Every check runs at every size.
 //
 // The checks drive a real browser, so they live apart from `npm test`, which
-// stays offline and browser-free. They read the build in site/dist through
-// scripts/serve-site.mjs; `npm run test:ui` builds first. Set PW_CHANNEL=chrome
+// stays offline and browser-free. They read their own build, site/dist-ui,
+// through scripts/serve-site.mjs; `npm run test:ui` builds it first, with
+// SITE_URL at the local server so the 404 page's absolute links resolve,
+// and leaves the production build in site/dist alone. Set PW_CHANNEL=chrome
 // to use an installed Google Chrome instead of `npx playwright install
 // chromium`.
 
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4399;
+// Must match SITE_URL in the test:ui script, which bakes it into the 404
+// page's absolute links. An uncommon port, and never an existing server: a
+// server already on the port may be serving some other build, and the checks
+// would pass or fail against the wrong site.
+const PORT = 4483;
 
 const SCREENS: Array<{ name: string; width: number; height: number; mobile?: boolean }> = [
   { name: 'phone-375', width: 375, height: 812, mobile: true },
@@ -48,9 +54,9 @@ export default defineConfig({
     use: { viewport: { width: s.width, height: s.height }, isMobile: s.mobile ?? false, hasTouch: s.mobile ?? false },
   })),
   webServer: {
-    command: `node scripts/serve-site.mjs --port ${PORT}`,
+    command: `node scripts/serve-site.mjs --port ${PORT} --dir site/dist-ui`,
     url: `http://127.0.0.1:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     stdout: 'ignore',
     stderr: 'pipe',
   },

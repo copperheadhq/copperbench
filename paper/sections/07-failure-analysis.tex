@@ -13,7 +13,9 @@ Every failed run is classified into exactly one category by a deterministic rule
 
 The categories fall into three groups, plus one model limit.
 
-\emph{Plumbing.} Malformed tool calls, reverted unloadable edits, exhausted turn or repair budgets, stalls, and commit failures indicate the harness is spending the model's turns badly. These are the cheapest failures to fix and rarely say much about the model. An exhausted context window is different: it reflects a limit of the model, and is counted as a model failure rather than set aside.
+\emph{Plumbing.} Malformed tool calls, reverted unloadable edits, exhausted turn or repair budgets, stalls, and commit failures indicate the harness is spending the model's turns badly. These are the cheapest failures to fix and rarely say much about the model.
+
+\emph{Model limit.} An exhausted context window reflects a limit of the model itself, so it is counted as a failure of the model and is not set aside with the plumbing.
 
 \emph{Behavior.} Unmet synchronization obligations, left-behind document drift, constraint violations, and false refusals indicate the model understood the mechanics and got the judgment wrong.
 

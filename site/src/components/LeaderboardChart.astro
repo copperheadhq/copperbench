@@ -21,7 +21,7 @@
 // point and takes the first that overlaps no other label or point. Colour is
 // the model's maker, and the top three ranks carry their number.
 import { frontier, type Burden, type Row } from '../../../scripts/lib/leaderboard.ts';
-import { costGap, labels, pct, route, usd, vendorOf, VENDOR_NAME, type Vendor } from '../lib/board';
+import { costGap, duration, labels, pct, route, tokens, usd, vendorOf, VENDOR_NAME, type Vendor } from '../lib/board';
 import { plural } from '../lib/facts';
 
 interface Props {
@@ -38,9 +38,10 @@ const ticksY = [0, 0.25, 0.5, 0.75, 1];
 const YMAX = 112;
 const yOf = (rate: number) => (rate * 100 * 100) / YMAX;
 
-const tokens = (n: number) => (n >= 1000 ? `${+(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}k` : `${Math.round(n)}`);
-const time = (ms: number) =>
-  ms < 60_000 ? `${Math.round(ms / 1000)} s` : ms < 3_600_000 ? `${+(ms / 60_000).toFixed(ms < 600_000 ? 1 : 0)} min` : `${+(ms / 3_600_000).toFixed(1)} h`;
+// Axis ticks fall on round values, so they print without the table's decimal
+// ("2k", "1 min"); a point's own value uses the table's formatting.
+const tickTokens = (n: number) => (n >= 1000 ? `${+(n / 1000).toFixed(1)}k` : `${n}`);
+const tickTime = (ms: number) => (ms < 60_000 ? `${ms / 1000} s` : ms < 3_600_000 ? `${ms / 60_000} min` : `${ms / 3_600_000} h`);
 const decades = (from: number, to: number) => {
   const out: number[] = [];
   for (let e = from; e <= to; e++) for (const m of [1, 2, 5]) out.push(m * 10 ** e);
@@ -74,7 +75,7 @@ const MEASURES: Measure[] = [
     axis: 'Output tokens per run, log scale',
     candidates: decades(1, 8),
     major: (v) => Number.isInteger(+Math.log10(v).toFixed(9)),
-    tick: tokens,
+    tick: tickTokens,
     value: (v) => `${tokens(v)} output tokens a run`,
     gap: () => 'with no output tokens recorded',
   },
@@ -84,8 +85,8 @@ const MEASURES: Measure[] = [
     axis: 'Time per run, log scale',
     candidates: [1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400].map((s) => s * 1000),
     major: (ms) => [10_000, 60_000, 600_000, 3_600_000].includes(ms),
-    tick: time,
-    value: (v) => `${time(v)} a run`,
+    tick: tickTime,
+    value: (v) => `${duration(v)} a run`,
     gap: () => 'with no duration recorded',
   },
 ];
@@ -201,15 +202,19 @@ function place(points: Array<{ name: string; x: number; y: number; front: boolea
 }
 
 function layout(m: Measure) {
+  // A log axis has no place for zero, so only positive values are drawn; the
+  // rest are named in the caption with the reason.
   const known = rows
     .map((r, i) => ({ r, i, v: r[m.key] }))
-    .filter((x): x is { r: Row & { strictPassRate: number }; i: number; v: number } => x.v !== null && x.r.strictPassRate !== null);
+    .filter((x): x is { r: Row & { strictPassRate: number }; i: number; v: number } => x.v !== null && x.v > 0 && x.r.strictPassRate !== null);
   if (known.length < 2) return null;
   const vs = known.map((k) => k.v);
   const min = Math.min(...vs);
   const max = Math.max(...vs);
-  const lo = [...m.candidates].reverse().find((c) => c <= min / 1.15) ?? m.candidates[0]!;
-  const hi = m.candidates.find((c) => c >= max * 1.15) ?? m.candidates.at(-1)!;
+  // A round tick a little beyond the data at each end; past the end of the
+  // candidate list, the next power of ten.
+  const lo = [...m.candidates].reverse().find((c) => c <= min / 1.15) ?? 10 ** Math.floor(Math.log10(min / 1.15));
+  const hi = m.candidates.find((c) => c >= max * 1.15) ?? 10 ** Math.ceil(Math.log10(max * 1.15));
   // Reversed: the most on the left, the least on the right.
   const xOf = (v: number) => ((Math.log10(hi) - Math.log10(v)) / (Math.log10(hi) - Math.log10(lo))) * 100;
   const ticks = m.candidates.filter((c) => c >= lo && c <= hi).map((c) => ({ x: xOf(c), label: m.tick(c), major: m.major(c) }));
@@ -237,10 +242,15 @@ function layout(m: Measure) {
     .join(' ');
   const labels = SIZES.map((size) => ({ size: size.key, spots: place(points, size) }));
 
+  // Every row the table shows and the plot does not, so the caption's count
+  // always adds up to the table's.
+  const plotted = new Set(known.map((k) => k.i));
   const missing = new Map<string, string[]>();
   rows.forEach((r, i) => {
-    if (r.strictPassRate === null || r[m.key] !== null) return;
-    missing.set(m.gap(r), [...(missing.get(m.gap(r)) ?? []), names[i] ?? r.model]);
+    if (plotted.has(i)) return;
+    const v = r[m.key];
+    const why = r.strictPassRate === null ? 'with no scoreable run' : v === null ? m.gap(r) : 'with a value of zero, which a log axis cannot place';
+    missing.set(why, [...(missing.get(why) ?? []), names[i] ?? r.model]);
   });
   return { ticks, points, stairs, labels, missing };
 }

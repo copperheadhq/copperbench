@@ -18,6 +18,7 @@ tmp/
 
 # Playwright output from `npm run test:ui`: failure screenshots, traces, the HTML report.
 test-results/
+site/dist-ui/
 playwright-report/
 
 # LaTeX build artifacts. paper/generated/ IS committed: it is the evidence
