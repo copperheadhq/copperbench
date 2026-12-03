@@ -261,6 +261,20 @@ export interface Row {
   repeatRates: number[];
   /** pass^k: the share of tasks that passed every scoreable run; null when nothing was scoreable. */
   passAllRepeats: number | null;
+  /** Tasks with at least one scoreable run: the denominator of pass^k. */
+  passAllTasks: number;
+  /**
+   * Tasks counted as passing every repeat on fewer scoreable runs than the row's
+   * usual number, because the rest were unscoreable. Their pass is unconfirmed:
+   * a missing run can leave a pass unproven, though it cannot turn a failure into one.
+   */
+  passAllUnconfirmed: number;
+  /**
+   * 95% Wilson score interval for pass^k over tasks, the unit repeats cluster in.
+   * The lower end counts an unconfirmed task as not passed and the upper end as
+   * passed. Null when nothing was scoreable.
+   */
+  passAllInterval: [number, number] | null;
 }
 
 function segmentOf(rec: LoadedRecord): Segment | null {
@@ -300,13 +314,51 @@ function mean(xs: number[]): number | null {
 }
 
 /**
+ * Two-sided Wilson score interval for `successes` of `n` (z = 1.96 is 95%).
+ * Wilson rather than the normal approximation because pass^k is a share of a
+ * handful of tasks, where the normal interval leaves [0, 1] and collapses to a
+ * point at 0 or n. Null when n is not a positive integer or successes is out of range.
+ */
+export function wilsonInterval(successes: number, n: number, z = 1.96): [number, number] | null {
+  if (!Number.isInteger(n) || n <= 0 || !Number.isInteger(successes) || successes < 0 || successes > n) return null;
+  const p = successes / n;
+  const d = 1 + (z * z) / n;
+  const centre = (p + (z * z) / (2 * n)) / d;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return [Math.max(0, centre - half), Math.min(1, centre + half)];
+}
+
+/** The most common value, the larger on a tie; undefined for an empty list. */
+function mostCommon(xs: number[]): number | undefined {
+  const counts = new Map<number, number>();
+  for (const x of xs) counts.set(x, (counts.get(x) ?? 0) + 1);
+  let best: number | undefined;
+  for (const [x, c] of counts) {
+    const b = best === undefined ? 0 : (counts.get(best) as number);
+    if (c > b || (c === b && best !== undefined && x > best)) best = x;
+  }
+  return best;
+}
+
+/**
  * pass@1 per repeat and pass^k over scoreable runs (STANDARD.md section 8).
  *
  * A repeat is a run's ordinal within its task, ordered by results date and
  * then repeat index, because the index restarts in each dated directory. An
  * unscoreable run is no repeat: it measured the provider, not the model.
+ *
+ * That leaves a task with fewer scoreable runs than the others able to pass
+ * every repeat on thinner evidence. It is still counted, as the standard defines
+ * pass^k, but also reported as unconfirmed and carried into the interval's lower
+ * end. A task with a scoreable failure is a failure however many runs are missing.
  */
-function repeatsOf(scored: LoadedRecord[]): { rates: number[]; passAll: number | null } {
+function repeatsOf(scored: LoadedRecord[]): {
+  rates: number[];
+  passAll: number | null;
+  tasks: number;
+  unconfirmed: number;
+  interval: [number, number] | null;
+} {
   const byTask = new Map<string, LoadedRecord[]>();
   for (const r of scored) byTask.set(r.record.task.id, [...(byTask.get(r.record.task.id) ?? []), r]);
   const runs = [...byTask.values()].map((rs) =>
@@ -319,7 +371,20 @@ function repeatsOf(scored: LoadedRecord[]): { rates: number[]; passAll: number |
   const full = runs.length === 0 ? 0 : Math.min(...runs.map((r) => r.length));
   const rates: number[] = [];
   for (let i = 0; i < full; i++) rates.push(runs.filter((r) => r[i]).length / runs.length);
-  return { rates, passAll: runs.length === 0 ? null : runs.filter((r) => r.every(Boolean)).length / runs.length };
+
+  const passedAll = runs.filter((r) => r.every(Boolean));
+  // The row's usual depth: a task re-run a fourth time must not make the rest look short.
+  const depth = mostCommon(runs.map((r) => r.length)) ?? 0;
+  const unconfirmed = passedAll.filter((r) => r.length < depth).length;
+  const lower = wilsonInterval(passedAll.length - unconfirmed, runs.length)?.[0];
+  const upper = wilsonInterval(passedAll.length, runs.length)?.[1];
+  return {
+    rates,
+    passAll: runs.length === 0 ? null : passedAll.length / runs.length,
+    tasks: runs.length,
+    unconfirmed,
+    interval: lower === undefined || upper === undefined ? null : [lower, upper],
+  };
 }
 
 /** A per-run quantity where less is better, for plotting pass rate against it. */
@@ -398,6 +463,9 @@ function rowsFor(records: LoadedRecord[], pricing?: PriceTable): Row[] {
       minRunsPerTask: Math.min(...perTask.values()),
       repeatRates: repeats.rates,
       passAllRepeats: repeats.passAll,
+      passAllTasks: repeats.tasks,
+      passAllUnconfirmed: repeats.unconfirmed,
+      passAllInterval: repeats.interval,
     });
   }
 

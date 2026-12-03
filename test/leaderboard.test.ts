@@ -17,6 +17,7 @@ import {
   harnessTable,
   segregate,
   suiteReference,
+  wilsonInterval,
   type LoadedRecord,
   type ResultRecord,
   type Tier,
@@ -226,8 +227,88 @@ describe('repeats (STANDARD.md section 8)', () => {
     const [row] = aggregateOverall([rec({ verdict: 'unscoreable' })]);
     expect(row?.repeatRates).toEqual([]);
     expect(row?.passAllRepeats).toBeNull();
+    expect(row?.passAllTasks).toBe(0);
+    expect(row?.passAllInterval).toBeNull();
   });
 });
+
+describe('the interval on pass^k', () => {
+  const lo = (x: [number, number] | null) => (x as [number, number])[0];
+  const hi = (x: [number, number] | null) => (x as [number, number])[1];
+
+  it('is the Wilson score interval, which stays inside [0, 1] at the ends', () => {
+    // Reference values from the closed form at z = 1.96.
+    expect(lo(wilsonInterval(7, 7))).toBeCloseTo(0.6457, 3);
+    expect(hi(wilsonInterval(7, 7))).toBe(1);
+    expect(lo(wilsonInterval(3, 3))).toBeCloseTo(0.4385, 3);
+    expect(lo(wilsonInterval(0, 3))).toBe(0);
+    expect(hi(wilsonInterval(0, 3))).toBeCloseTo(0.5615, 3);
+    expect(lo(wilsonInterval(1, 3))).toBeCloseTo(0.0615, 3);
+    expect(hi(wilsonInterval(1, 3))).toBeCloseTo(0.7923, 3);
+  });
+
+  it('is unknown rather than invented for an empty or impossible count', () => {
+    expect(wilsonInterval(0, 0)).toBeNull();
+    expect(wilsonInterval(4, 3)).toBeNull();
+    expect(wilsonInterval(-1, 3)).toBeNull();
+    expect(wilsonInterval(1, 2.5)).toBeNull();
+  });
+
+  it('is taken over tasks, not runs, so repeats of one task add no confidence', () => {
+    const runs = ['t1', 't2', 't3'].flatMap((taskId) => [1, 2, 3].map((repeat) => rec({ taskId, repeat, verdict: 'pass' })));
+    const [row] = aggregateOverall(runs);
+    expect(row?.passAllTasks).toBe(3);
+    expect(row?.passAllRepeats).toBe(1);
+    expect(row?.passAllInterval).toEqual(wilsonInterval(3, 3));
+    expect(row?.passAllUnconfirmed).toBe(0);
+  });
+
+  it('keeps a tied pair of rows apart by their evidence, not their rate', () => {
+    const rows = aggregateOverall([
+      ...['t1', 't2'].flatMap((taskId) => [1, 2, 3].map((repeat) => rec({ model: 'few', taskId, repeat, verdict: 'pass' }))),
+      ...['t1', 't2', 't3', 't4', 't5', 't6'].flatMap((taskId) => [1, 2, 3].map((repeat) => rec({ model: 'many', taskId, repeat, verdict: 'pass' }))),
+    ]);
+    const few = rows.find((r) => r.model === 'few');
+    const many = rows.find((r) => r.model === 'many');
+    expect(few?.passAllRepeats).toBe(1);
+    expect(many?.passAllRepeats).toBe(1);
+    expect(lo(many?.passAllInterval ?? null)).toBeGreaterThan(lo(few?.passAllInterval ?? null));
+  });
+
+  it('flags a task that passed every repeat it has, when it has fewer than the others', () => {
+    const [row] = aggregateOverall([
+      rec({ taskId: 't1', repeat: 1, verdict: 'unscoreable' }),
+      rec({ taskId: 't1', repeat: 2, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 1, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 2, verdict: 'pass' }),
+    ]);
+    // pass^k keeps the standard's definition, so both tasks count as passed ...
+    expect(row?.passAllRepeats).toBe(1);
+    // ... but one of them rests on a single run, and the interval says so.
+    expect(row?.passAllUnconfirmed).toBe(1);
+    expect(lo(row?.passAllInterval ?? null)).toBeCloseTo(lo(wilsonInterval(1, 2)), 10);
+    expect(hi(row?.passAllInterval ?? null)).toBeCloseTo(hi(wilsonInterval(2, 2)), 10);
+  });
+
+  it('never lets a missing run rescue a task that has a scoreable failure', () => {
+    const [row] = aggregateOverall([
+      rec({ taskId: 't1', repeat: 1, verdict: 'unscoreable' }),
+      rec({ taskId: 't1', repeat: 2, verdict: 'fail' }),
+      rec({ taskId: 't2', repeat: 1, verdict: 'pass' }),
+      rec({ taskId: 't2', repeat: 2, verdict: 'pass' }),
+    ]);
+    expect(row?.passAllRepeats).toBe(0.5);
+    expect(row?.passAllUnconfirmed).toBe(0);
+  });
+
+  it('does not call the rest short because one task was re-run a fourth time', () => {
+    const runs = ['t1', 't2', 't3'].flatMap((taskId) => [1, 2, 3].map((repeat) => rec({ taskId, repeat, verdict: 'pass' })));
+    const [row] = aggregateOverall([...runs, rec({ taskId: 't1', repeat: 4, verdict: 'pass' })]);
+    expect(row?.passAllUnconfirmed).toBe(0);
+    expect(row?.passAllInterval).toEqual(wilsonInterval(3, 3));
+  });
+});
+
 
 describe('frontier', () => {
   it('keeps the rows nothing beats on both pass rate and cost per pass, cheapest first', () => {

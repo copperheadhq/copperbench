@@ -271,6 +271,8 @@ Default **3 repeats** per (task, model). Reported:
 - **pass^k**: fraction of tasks that passed **every** repeat, the reliability figure.
 - **spread**: the distribution across repeats.
 
+pass^k is a share of a handful of tasks, so it is reported with its **95% Wilson score interval over tasks**, the unit the repeats cluster in. Seven tasks that all passed every repeat still leave an interval of about 65 to 100 percent, so a pass^k figure is never read without it. Unscoreable runs are no repeat (section 7), so a task can pass every scoreable run it has and still have fewer than the rest. It counts as passed, and is also reported as **unconfirmed**: the interval's lower end treats it as not passed, its upper end as passed. A scoreable failure is never rescued by a missing run.
+
 The gap between pass@1 and pass^k is itself a result. A model that passes two thirds of the time is a different product from one that passes reliably, and a benchmark that reports only the mean hides that difference.
 
 **A single run is not a result.** Any report derived from one repeat must be labeled as such and must not be published as a comparison.
