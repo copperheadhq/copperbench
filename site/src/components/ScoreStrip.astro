@@ -7,7 +7,7 @@
 // density would draw detail the data does not have. Each grey mark is one
 // value some repeat scored, taller the more repeats scored it; the band joins
 // the lowest to the highest; the copper tick is the overall rate. pass^k, the
-// share of tasks passed on every repeat, is in the cell's title.
+// share of tasks passed on every repeat, is in the cell's title with its 95% interval.
 import type { Row } from '../../../scripts/lib/leaderboard.ts';
 import { pct } from '../lib/board';
 import { plural } from '../lib/facts';
@@ -31,7 +31,11 @@ const title =
     : [
         `${pct(r.strictPassRate)}% of ${plural(r.passes + r.fails, 'scoreable run')} passed`,
         r.repeatRates.length > 1 ? `by repeat: ${r.repeatRates.map((x) => `${pct(x)}%`).join(', ')}` : null,
-        r.passAllRepeats === null ? null : `${pct(r.passAllRepeats)}% of tasks passed every repeat`,
+        r.passAllRepeats === null
+          ? null
+          : `${pct(r.passAllRepeats)}% of ${plural(r.passAllTasks, 'task')} passed every repeat` +
+            (r.passAllInterval === null ? '' : ` (95% interval ${pct(r.passAllInterval[0])} to ${pct(r.passAllInterval[1])}%)`) +
+            (r.passAllUnconfirmed === 0 ? '' : `, ${r.passAllUnconfirmed} of them on fewer repeats than the rest`),
       ]
         .filter(Boolean)
         .join('; ');
