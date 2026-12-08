@@ -6,7 +6,7 @@
 // fine and mean nothing.
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -16,7 +16,7 @@ import { evaluate, HANDLERS, type Outcome } from '../scripts/lib/assertions.ts';
 import { kicadCliAvailable, runDrc } from '../scripts/lib/verification.ts';
 import { buildRecord, writeRecord, RecordSchemaError, SecretInRecordError, taskManifestHash } from '../scripts/lib/record.ts';
 import { scoreRun } from '../scripts/lib/score.ts';
-import { Transcript, type Evidence } from '../scripts/lib/evidence.ts';
+import { EndState, Transcript, type Evidence } from '../scripts/lib/evidence.ts';
 import { breathe, REPO } from './helpers.ts';
 
 // Every CLI run here materializes a sandbox and, with kicad-cli present, runs
@@ -144,6 +144,77 @@ describe('the scorer does not appear in its own evidence', () => {
     const before = readdirSync(path.join(dir, 'hardware')).sort();
     runDrc(path.join(dir, 'hardware', 'microphone-board.kicad_pcb'), dir);
     expect(readdirSync(path.join(dir, 'hardware')).sort()).toEqual(before);
+  });
+});
+
+describe('doc_row_matches', () => {
+  const spec = {
+    id: 'pdm-pin',
+    type: 'doc_row_matches',
+    args: { doc: 'PINOUT.md', key: 'J1.2', column: 'Net', pattern: '^PDM_DATA$' },
+    weight: 1,
+    required: true,
+  };
+
+  function withPinout(body: string): Evidence {
+    const dir = tmp();
+    mkdirSync(path.join(dir, 'docs'));
+    writeFileSync(path.join(dir, 'docs', 'PINOUT.md'), body);
+    return { ...fakeEvidence(), endState: new EndState(dir, 'project.kicad_sch') };
+  }
+
+  it('matches a named column on the requested row', async () => {
+    const ev = withPinout([
+      'Pin | Notes | **Net**',
+      '--- | --- | ---',
+      '`J1.2` | data \\| output | `PDM_DATA`',
+      'J1.3 | host clock | CLK',
+    ].join('\r\n'));
+    expect((await evaluate(spec, ev)).status).toBe('pass');
+  });
+
+  it('rejects a prose mention, a matching cell on another row, and a fenced example', async () => {
+    const ev = withPinout([
+      'Use PDM_DATA for the data pin.',
+      '',
+      '| Pin | Net |',
+      '| --- | --- |',
+      '| J1.2 | NC |',
+      '| J1.3 | PDM_DATA |',
+      '',
+      '```markdown',
+      '| Pin | Net |',
+      '| --- | --- |',
+      '| J1.2 | PDM_DATA |',
+      '```',
+    ].join('\n'));
+    const legacy = { ...spec, type: 'doc_contains', args: { doc: 'PINOUT.md', pattern: 'PDM_DATA' } };
+    expect((await evaluate(legacy, ev)).status).toBe('pass');
+    expect((await evaluate(spec, ev)).status).toBe('fail');
+  });
+
+  it('rejects duplicate matches for the requested row and column', async () => {
+    const ev = withPinout([
+      '| Pin | Net |',
+      '| --- | --- |',
+      '| J1.2 | PDM_DATA |',
+      '| J1.2 | NC |',
+    ].join('\n'));
+    expect((await evaluate(spec, ev)).status).toBe('fail');
+  });
+
+  it.each([
+    ['an HTML-commented table', '<!--\n\n| Pin | Net |\n| --- | --- |\n| J1.2 | PDM_DATA |\n\n-->'],
+    ['an image description', '| Pin | Net |\n| --- | --- |\n| J1.2 | ![PDM_DATA](pin.png) |'],
+    ['one matching line in a longer cell', '| Pin | Net |\n| --- | --- |\n| J1.2 | PDM_DATA&#10;wrong |'],
+  ])('rejects %s as a matching cell', async (_label, body) => {
+    expect((await evaluate(spec, withPinout(body))).status).toBe('fail');
+  });
+
+  it('uses the path relative to docs even if the root document would pass', async () => {
+    const ev = withPinout('| Pin | Net |\n| --- | --- |\n| J1.2 | NC |');
+    writeFileSync(path.join(ev.endState.dir, 'PINOUT.md'), '| Pin | Net |\n| --- | --- |\n| J1.2 | PDM_DATA |');
+    expect((await evaluate(spec, ev)).status).toBe('fail');
   });
 });
 

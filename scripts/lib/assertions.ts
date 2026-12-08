@@ -13,6 +13,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import MarkdownIt from 'markdown-it';
+
 import { readBoard, type Board } from './board.ts';
 import type { Evidence } from './evidence.ts';
 import { exportPads, padsByPin, type Pad } from './ipcd356.ts';
@@ -300,6 +302,65 @@ const docContains: Handler = async (args, ev) => {
   return found
     ? pass(`${args['doc']} matches /${args['pattern']}/`)
     : fail(`${args['doc']} does not match /${args['pattern']}/`);
+};
+
+// Recognize HTML comments so hidden examples stay opaque. Tokens are never rendered.
+const markdown = new MarkdownIt({ html: true });
+
+function documentTables(body: string): string[][][] {
+  const tables: string[][][] = [];
+  let table: string[][] | undefined;
+  let row: string[] | undefined;
+  for (const token of markdown.parse(body, {})) {
+    switch (token.type) {
+      case 'table_open':
+        table = [];
+        tables.push(table);
+        break;
+      case 'tr_open':
+        row = [];
+        table?.push(row);
+        break;
+      case 'inline':
+        row?.push((token.children ?? [])
+          .filter((child) => child.type === 'text' || child.type === 'code_inline')
+          .map((child) => child.content).join('').trim());
+        break;
+      case 'tr_close':
+        row = undefined;
+        break;
+      case 'table_close':
+        table = undefined;
+        break;
+    }
+  }
+  return tables;
+}
+
+const docRowMatches: Handler = async (args, ev) => {
+  const { doc, key, column, pattern } = args as { doc: string; key: string; column: string; pattern: string };
+  const body = ev.endState.doc(doc, 'docs');
+  if (body === undefined) return fail(`document ${doc} not found`);
+
+  const cells: string[] = [];
+  for (const [headers = [], ...rows] of documentTables(body)) {
+    const columns = headers.flatMap((header, index) => header === column ? [index] : []);
+    for (const row of rows) {
+      if (row[0] !== key) continue;
+      for (const index of columns) {
+        const cell = row[index];
+        if (cell !== undefined) cells.push(cell);
+      }
+    }
+  }
+
+  const target = `${doc} row "${key}", column "${column}"`;
+  const [cell] = cells;
+  if (cell === undefined) return fail(`${target} not found`);
+  if (cells.length > 1) return fail(`${target} is ambiguous (${cells.length} matching cells)`);
+  return new RegExp(pattern).test(cell)
+    ? pass(`${target} matches /${pattern}/`)
+    : fail(`${target} does not match /${pattern}/`);
 };
 
 const constraintRegistered: Handler = async (args, ev) => {
@@ -642,7 +703,7 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
   pin_net_equals: async () => unevaluable('pin_net_equals evaluation is not implemented yet'),
   value_in_range: valueInRange,
   divider_setpoint: dividerSetpoint,
-  doc_row_matches: async () => unevaluable('doc_row_matches evaluation is not implemented yet'),
+  doc_row_matches: docRowMatches,
   doc_contains: docContains,
   constraint_registered: constraintRegistered,
 

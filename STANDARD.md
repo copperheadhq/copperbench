@@ -177,7 +177,7 @@ Closed. Adding a type bumps the suite version (section 9).
 | `pin_net_equals` | `refdes`, `pin`, `net` | That pin connects to that net |
 | `value_in_range` | `refdes`, `min`, `max` | That symbol's value, parsed as an engineering number, lies in `[min, max]` |
 | `divider_setpoint` | `high`, `tap`, `low`, `vref`, `min`, `max`, optional `prefix` | `vref × (1 + R_high / R_low)` lies in `[min, max]`, where each leg is every resistor between the nets of the named pins, in parallel |
-| `doc_row_matches` | `doc`, `key`, `column`, `pattern` | The named table row's column matches the pattern |
+| `doc_row_matches` | `doc`, `key`, `column`, `pattern` | In the document under `docs/`, exactly one Markdown table cell has the named first-column value and header, and its visible text matches the pattern |
 | `doc_contains` | `doc`, `pattern` | The document matches the pattern |
 | `constraint_registered` | `key`, optional `source`, optional `affects` | `.copperhead/constraints.json` carries that entry |
 

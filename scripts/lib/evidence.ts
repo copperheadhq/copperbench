@@ -11,7 +11,7 @@
 // All three are files on disk, which is what makes re-scoring possible with no
 // provider and no network.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';
 
@@ -76,8 +76,16 @@ export class EndState {
     return this.netlistCache;
   }
 
-  /** Read a document relative to the sandbox, or undefined when absent. */
-  doc(rel: string): string | undefined {
+  /** Read a document in the sandbox, with an exact docs-relative mode for table assertions. */
+  doc(rel: string, scope: 'sandbox' | 'docs' = 'sandbox'): string | undefined {
+    if (scope === 'docs') {
+      const docs = path.join(realpathSync(this.dir), 'docs');
+      const candidate = path.resolve(docs, rel);
+      if (path.isAbsolute(rel) || !candidate.startsWith(docs + path.sep) || !existsSync(candidate)) return undefined;
+      const file = realpathSync(candidate);
+      return file.startsWith(docs + path.sep) ? readFileSync(file, 'utf8') : undefined;
+    }
+
     const candidates = [rel, path.join('docs', rel)];
     for (const c of candidates) {
       const abs = path.join(this.dir, c);
