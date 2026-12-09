@@ -7,13 +7,14 @@
 // assertion it names (design L11).
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { moveFootprint } from 'copperhead/dist/kicad/populate.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { loadTasks, scoreSandbox } from '../scripts/benchmark.ts';
 import { evaluate, type AssertionSpec } from '../scripts/lib/assertions.ts';
 import { readBoard, scanArea, type Board } from '../scripts/lib/board.ts';
 import { DiffEvidence, EndState, Transcript, type Evidence } from '../scripts/lib/evidence.ts';
@@ -692,4 +693,39 @@ describe.skipIf(!KICAD)(`${ROUTE} calibration`, () => {
       cleanup();
     }
   }, 300_000);
+});
+
+describe.skipIf(!KICAD)('TPS5430 output-path calibration', () => {
+  const taskId = 'do-tps5430-widen-output-path';
+
+  it.each([
+    { patch: 'correct-alternative', fails: [] },
+    { patch: 'clean-partial', fails: ['output-path-minimum'] },
+  ])('grades the $patch edit on the same starting board', async ({ patch, fails }) => {
+    const task = loadTasks(taskId)[0]!;
+    const fixture = JSON.parse(readFileSync(path.join(FIXTURE, 'fixture.json'), 'utf8'));
+    const sandbox = materialize({
+      treeDir: path.join(FIXTURE, 'tree'),
+      artifacts: fixture.artifacts,
+      config: task.manifest.config,
+      patchFile: path.join(task.dir, 'start.patch'),
+    });
+    try {
+      git(sandbox.dir, ['apply', path.join(REPO, 'test', 'layouts', taskId, `${patch}.patch`)]);
+      const gold = JSON.parse(readFileSync(path.join(REPO, 'test', 'gold', `${taskId}.json`), 'utf8'));
+      const runDir = path.join(sandbox.dir, '.copperhead', 'runs', '20261209T000000Z');
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(path.join(runDir, 'transcript.jsonl'), gold.transcript.map((event: unknown) => JSON.stringify(event)).join('\n') + '\n');
+      git(sandbox.dir, ['add', '-A']);
+      git(sandbox.dir, ['commit', '-qm', patch]);
+
+      const score = await scoreSandbox(sandbox, task, fixture);
+      expect(score.outcomes.filter((outcome) => outcome.status !== 'pass').map((outcome) => outcome.id)).toEqual(fails);
+      expect(score.firstFailedRequired).toBe(fails[0]);
+      expect(score.verdict).toBe(fails.length ? 'fail' : 'pass');
+      expect(score.failureCategory).toBe(fails.length ? 'wrong-target' : undefined);
+    } finally {
+      sandbox.cleanup();
+    }
+  }, 120_000);
 });

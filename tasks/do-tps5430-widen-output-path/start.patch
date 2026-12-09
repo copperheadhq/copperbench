@@ -1,0 +1,21 @@
+diff --git a/hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb b/hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb
+--- a/hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb
++++ b/hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb
+@@ -11506,7 +11506,7 @@
+ 	(segment
+ 		(start 152.9 119.975)
+ 		(end 155.045 119.975)
+-		(width 2)
++		(width 0.3)
+ 		(layer "F.Cu")
+ 		(net "+5V")
+ 		(uuid "e2f3a4b5-0005-4000-8000-000000000502")
+@@ -11514,7 +11514,7 @@
+ 	(segment
+ 		(start 156.8 118.22)
+ 		(end 156.8 113.4)
+-		(width 2)
++		(width 0.3)
+ 		(layer "F.Cu")
+ 		(net "+5V")
+ 		(uuid "e2f3a4b5-0005-4000-8000-000000000503")

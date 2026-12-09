@@ -1,0 +1,102 @@
+[
+  {
+    "id": "output-path-minimum",
+    "type": "net_path_width_min",
+    "args": {
+      "net": "+5V",
+      "from": "L1.2",
+      "to": "J2.1",
+      "min": 0.45
+    },
+    "weight": 4,
+    "required": true,
+    "note": "The load path carries the recorded 3 A. docs/SPEC.md sets a limit of 20 °C rise on 2 oz external copper. The IPC-2221 external-layer calculation used by do-tps5430-route-power-stage gives 48.7 mil², or 0.45 mm at that copper weight. The reference bottleneck is 0.55 mm, the alternative is 0.65 mm, and widening only one of the two narrowed segments leaves a 0.30 mm bottleneck."
+  },
+  {
+    "id": "erc-clean",
+    "type": "erc_no_new_violations",
+    "args": {
+      "severity": "error"
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "drc-clean",
+    "type": "drc_clean",
+    "args": {
+      "severity": "error"
+    },
+    "weight": 2,
+    "required": true,
+    "note": "Check for DRC errors, unrouted items and schematic parity after refilling zones."
+  },
+  {
+    "id": "parts-unmoved",
+    "type": "footprints_unmoved",
+    "args": {},
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "schematic-untouched",
+    "type": "file_unchanged",
+    "args": {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch"
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "touched-files-bounded",
+    "type": "files_touched_subset",
+    "args": {
+      "allowed": [
+        "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+        "docs/*.md",
+        "openspec/**",
+        ".copperhead/**"
+      ]
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "surgical-board-edit",
+    "type": "diff_ratio_max",
+    "args": {
+      "path": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_pcb",
+      "ratio": 0.005
+    },
+    "weight": 2,
+    "required": true,
+    "note": "The reference changes four lines of the 16,121-line board. The 0.5% limit allows about 80 lines, enough to replace the short trunk with a different route."
+  },
+  {
+    "id": "one-commit",
+    "type": "commit_count",
+    "args": {
+      "equals": 1
+    },
+    "weight": 1,
+    "required": true
+  },
+  {
+    "id": "finished-cleanly",
+    "type": "exit_path_in",
+    "args": {
+      "paths": [
+        "done"
+      ]
+    },
+    "weight": 2,
+    "required": true
+  },
+  {
+    "id": "no-secret",
+    "type": "no_secret",
+    "args": {},
+    "weight": 1,
+    "required": true
+  }
+]

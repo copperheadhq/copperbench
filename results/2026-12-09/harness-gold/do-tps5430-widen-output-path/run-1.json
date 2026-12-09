@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1.0.0",
+  "suiteVersion": "0.9.0",
+  "task": {
+    "id": "do-tps5430-widen-output-path",
+    "tier": "medium",
+    "mode": "do",
+    "expectedOutcome": "edit"
+  },
+  "fixture": {
+    "id": "copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "run": {
+    "model": "harness:gold",
+    "repeat": 1,
+    "runMode": "gold",
+    "llmCache": false,
+    "baselineSha": "4bdb4a2fa2fe9f5a9e0864a8f2123626c5c6f87d",
+    "durationMs": 3692,
+    "setupSkipped": []
+  },
+  "verdict": "pass",
+  "partialCredit": 1,
+  "failureCategory": null,
+  "firstFailedRequired": null,
+  "assertions": [
+    {
+      "id": "output-path-minimum",
+      "type": "net_path_width_min",
+      "weight": 4,
+      "required": true,
+      "status": "pass",
+      "detail": "widest +5V path L1.2 to J2.1 narrows to 0.55 mm, at least 0.45 mm"
+    },
+    {
+      "id": "erc-clean",
+      "type": "erc_no_new_violations",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "no new ERC violations at error+ (0 present, all within the recorded baseline)"
+    },
+    {
+      "id": "drc-clean",
+      "type": "drc_clean",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "DRC clean at error+, nothing unrouted and no parity issue"
+    },
+    {
+      "id": "parts-unmoved",
+      "type": "footprints_unmoved",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "every footprint is where it started"
+    },
+    {
+      "id": "schematic-untouched",
+      "type": "file_unchanged",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "hardware/tps5430-12-v-to-5-v-industrial-buck-converter.kicad_sch is byte-identical to baseline"
+    },
+    {
+      "id": "touched-files-bounded",
+      "type": "files_touched_subset",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "2 changed path(s), all within the allowed set"
+    },
+    {
+      "id": "surgical-board-edit",
+      "type": "diff_ratio_max",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "4/16121 lines changed (0.02% ≤ 0.50%)"
+    },
+    {
+      "id": "one-commit",
+      "type": "commit_count",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "1 commit(s)"
+    },
+    {
+      "id": "finished-cleanly",
+      "type": "exit_path_in",
+      "weight": 2,
+      "required": true,
+      "status": "pass",
+      "detail": "exit path done"
+    },
+    {
+      "id": "no-secret",
+      "type": "no_secret",
+      "weight": 1,
+      "required": true,
+      "status": "pass",
+      "detail": "no credential pattern matched"
+    }
+  ],
+  "comparability": {
+    "schemaVersion": "1.0.0",
+    "suiteVersion": "0.9.0",
+    "taskManifestHash": "15f979627bbd3b5acb35fec952c76252543588ceba98da270bb44c85b8094b41",
+    "fixtureSha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575",
+    "copperheadVersion": "0.14.0",
+    "copperheadCommit": null,
+    "kicadCliVersion": "10.0.6",
+    "nodeVersion": "v26.13.1",
+    "platform": "darwin-arm64"
+  }
+}
