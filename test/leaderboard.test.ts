@@ -25,6 +25,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 
 import { SCHEMA_VERSION, SUITE_VERSION } from '../scripts/lib/record.ts';
 import { loadRecords } from '../scripts/lib/leaderboard.ts';
+import { loadPricing } from '../scripts/lib/agent.ts';
 import { collectFacts, findRepoRoot } from '../scripts/lib/site-facts.ts';
 import { REPO } from './helpers.ts';
 
@@ -369,9 +370,12 @@ describe('the rolling records (D31)', () => {
 
 describe('the checked-in records', () => {
   it('names why a route records no cost, from its price entry, and only for such a route', () => {
-    const lb = buildLeaderboard(REPO, path.join(REPO, 'results'));
-    const flash = lb.overall.find((r) => r.model === 'compat:google/gemini-3.8-flash');
-    const sol = lb.overall.find((r) => r.model === 'compat:gpt-5.6-sol');
+    // These routes have 0.8.0 records. Keep the replay independent of task
+    // releases whose first records may come from the harness alone.
+    const records = loadRecords(path.join(REPO, 'results')).filter(({ record }) => record.comparability.suiteVersion === '0.8.0');
+    const rows = aggregateOverall(records, loadPricing(REPO));
+    const flash = rows.find((r) => r.model === 'compat:google/gemini-3.8-flash');
+    const sol = rows.find((r) => r.model === 'compat:gpt-5.6-sol');
     expect(flash?.costedRuns).toBe(0);
     expect(flash?.uncostedBecause).toMatch(/reasoning_tokens/);
     expect(sol?.uncostedBecause).toBeNull();

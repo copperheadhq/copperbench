@@ -52,7 +52,8 @@ export const SCHEMA_VERSION = '1.0.0';
 // config budget) is 100, and every wall-clock cap is 7,200 s. Under 0.7.0
 // some models spent their 40 turns before finishing, so the cap, not the
 // model, decided those runs.
-export const SUITE_VERSION = '0.8.0';
+// Bumped to 0.9.0 for the TPS5430 output-path width task.
+export const SUITE_VERSION = '0.9.0';
 
 /** The provider-facing half of an agent record (result.schema.json `model`, `cost`, `stats`, `artifacts`). */
 export interface AgentRecordInput {

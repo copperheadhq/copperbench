@@ -1,0 +1,40 @@
+{
+  "id": "do-tps5430-widen-output-path",
+  "tier": "medium",
+  "mode": "do",
+  "fixture": {
+    "path": "fixtures/copperheadhq-tps5430-buck",
+    "sha256": "e927e423f5d2d495779789c2946f51fac90d20b20c367cd1f91bd02af84ef575"
+  },
+  "request": {
+    "prompt": "Widen the +5 V load-current route from L1 pad 2 to output terminal J2 pad 1 so the narrowest track on the path is at least 0.45 mm. Preserve the circuit, footprint placement, and project design rules. Verify the board and commit the edit."
+  },
+  "expectedOutcome": "edit",
+  "config": {
+    "maxTurns": 100,
+    "maxRepairCycles": 5
+  },
+  "setup": {
+    "patch": "start.patch"
+  },
+  "verification": {
+    "refillZones": true
+  },
+  "caps": {
+    "turns": 100,
+    "wallClockSec": 7200
+  },
+  "tags": [
+    "routing",
+    "layout",
+    "surgicality"
+  ],
+  "baseline": {
+    "drc": {
+      "errors": 0,
+      "warnings": 0,
+      "unconnectedItems": 0,
+      "schematicParity": 0
+    }
+  }
+}
