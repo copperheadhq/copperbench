@@ -8,10 +8,10 @@
 // implementations are kept byte-identical in behavior by test/hash.test.ts,
 // which runs both over the vendored fixtures and compares.
 //
-// Files are sorted by tree-relative path with a plain byte comparison. Each
-// contributes, in order: the path as UTF-8, 0x00, its byte length as a decimal
-// string, 0x00, and its bytes. Directories contribute nothing, so an empty
-// directory is not preserved by a hash and must never be load-bearing.
+// Files are sorted by slash-separated tree-relative path with a plain byte
+// comparison. Each contributes, in order: the path as UTF-8, 0x00, its byte
+// length as a decimal string, 0x00, and its bytes. Directories contribute
+// nothing, so an empty directory is not preserved by a hash.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -29,7 +29,7 @@ function walk(dir: string, base: string): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walk(full, base));
-    else if (entry.isFile()) out.push(path.relative(base, full));
+    else if (entry.isFile()) out.push(path.relative(base, full).split(path.sep).join('/'));
   }
   return out;
 }
