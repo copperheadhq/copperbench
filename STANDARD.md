@@ -107,7 +107,7 @@ The runner never modifies the copperhead working tree. Repeats never share a san
 
 Fixtures are **real KiCad boards from permissively licensed open-hardware projects**, frozen at a pinned upstream commit. [fixtures/FIXTURES.md](fixtures/FIXTURES.md) is normative for how one is selected, licensed, prepared, and recorded; the essentials here are that a fixture directory holds a `tree/` subdirectory plus metadata, and only `tree/` is copied into a sandbox and only `tree/` is hashed.
 
-A fixture hash is the SHA-256 of a canonical serialization of that tree. Files are sorted by their tree-relative path with a plain byte comparison, and each contributes, in order: the path as UTF-8, a `0x00` byte, its byte length as a decimal string, a `0x00` byte, and its bytes. Directories contribute nothing; empty directories are therefore not preserved by a hash and must not be load-bearing. Compute or verify one with:
+A fixture hash is the SHA-256 of a canonical serialization of that tree. Files are sorted by their tree-relative path with a plain byte comparison. Use `/` between path components on every host. Each file contributes, in order: the path as UTF-8, a `0x00` byte, its byte length as a decimal string, a `0x00` byte, and its bytes. Directories contribute nothing; empty directories are therefore not preserved by a hash and must not be load-bearing. Compute or verify one with:
 
 ```bash
 node scripts/hash-fixture.mjs fixtures/<id>/tree

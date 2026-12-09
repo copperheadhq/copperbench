@@ -3,7 +3,8 @@
 // party would run, and both agree with what every vendored fixture recorded.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -43,6 +44,30 @@ describe('hashFixtureTree', () => {
     });
   }
 
+  it('hashes and lists nested fixture paths with canonical slash separators', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'copperbench-hash-'));
+    try {
+      mkdirSync(path.join(root, 'docs'));
+      writeFileSync(path.join(root, 'docs', 'PINOUT.md'), 'one');
+      writeFileSync(path.join(root, 'docsZ.md'), 'two');
+
+      const files = ['docs/PINOUT.md', 'docsZ.md'];
+      const sha256 = createHash('sha256')
+        .update(['docs/PINOUT.md', '3', 'one'].join('\0'))
+        .update(['docsZ.md', '3', 'two'].join('\0'))
+        .digest('hex');
+      expect(hashFixtureTree(root)).toEqual({ sha256, files });
+      const stdout = execFileSync(
+        process.execPath,
+        [path.join(REPO, 'scripts', 'hash-fixture.mjs'), root],
+        { encoding: 'utf8' },
+      );
+      expect(stdout.trimEnd().split('\n')).toEqual([sha256, ...files.map((file) => `  ${file}`)]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('is sensitive to content, path, and file boundaries', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'copperbench-hash-'));
     try {
@@ -69,7 +94,7 @@ describe('hashFixtureTree', () => {
     try {
       writeFileSync(path.join(root, 'a.txt'), 'one');
       const before = hashFixtureTree(root).sha256;
-      execFileSync('mkdir', ['-p', path.join(root, 'empty')]);
+      mkdirSync(path.join(root, 'empty'));
       expect(existsSync(path.join(root, 'empty'))).toBe(true);
       expect(hashFixtureTree(root).sha256).toBe(before);
     } finally {
