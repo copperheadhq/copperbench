@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -15,6 +15,7 @@ let baseUrl: URL;
 beforeAll(async () => {
   mkdirSync(path.join(root, 'tasks'));
   writeFileSync(path.join(root, 'index.html'), '<h1>Home</h1>');
+  writeFileSync(path.join(root, '404.html'), '<h1>Not found</h1>');
   writeFileSync(path.join(root, 'tasks.html'), '<link rel="stylesheet" href="./styles.css"><h1>Tasks</h1>');
   writeFileSync(path.join(root, 'tasks', 'do-rename-net.html'), '<h1>Rename net</h1>');
   writeFileSync(path.join(root, 'styles.css'), 'h1 { color: inherit; }');
@@ -67,4 +68,21 @@ it('serves the root and direct assets and leaves unknown paths at 404', async ()
     expect(missing.status).toBe(404);
     expect(missing.headers.get('location')).toBeNull();
   }
+});
+
+it('serves the 404 page when a rebuild temporarily removes the index', async () => {
+  const index = path.join(root, 'index.html');
+  const moved = path.join(root, 'index.previous.html');
+  renameSync(index, moved);
+  try {
+    const unavailable = await fetch(baseUrl);
+    expect(unavailable.status).toBe(404);
+    expect(await unavailable.text()).toBe('<h1>Not found</h1>');
+  } finally {
+    renameSync(moved, index);
+  }
+
+  const rebuilt = await fetch(baseUrl);
+  expect(rebuilt.status).toBe(200);
+  expect(await rebuilt.text()).toBe('<h1>Home</h1>');
 });

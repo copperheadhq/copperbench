@@ -21,8 +21,9 @@ const flag = (name, fallback) => {
 };
 const port = Number(flag('port', '4483'));
 const root = path.resolve(flag('dir', 'site/dist'));
+const index = path.join(root, 'index.html');
 
-if (!existsSync(path.join(root, 'index.html'))) {
+if (!existsSync(index)) {
   console.error(`serve-site: no build at ${root}; run \`npm run site\` first`);
   process.exit(1);
 }
@@ -57,7 +58,7 @@ function resolve(urlPath) {
     return null;
   }
   const base = path.join(root, path.normalize(rel)).replace(/[\\/]+$/, '') || root;
-  if (base === root) return { file: path.join(root, 'index.html') };
+  if (base === root) return isFile(index) ? { file: index } : null;
   if (!base.startsWith(root + path.sep)) return null;
 
   if (pagePath !== pathname && pagePath !== '') {
