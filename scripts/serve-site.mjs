@@ -21,8 +21,9 @@ const flag = (name, fallback) => {
 };
 const port = Number(flag('port', '4483'));
 const root = path.resolve(flag('dir', 'site/dist'));
+const index = path.join(root, 'index.html');
 
-if (!existsSync(path.join(root, 'index.html'))) {
+if (!existsSync(index)) {
   console.error(`serve-site: no build at ${root}; run \`npm run site\` first`);
   process.exit(1);
 }
@@ -45,25 +46,43 @@ const TYPES = {
 
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
 
-/** The file a URL path names, or null. Never resolves outside the build. */
+/** Resolve a build file or a canonical redirect, or return null for a miss. */
 function resolve(urlPath) {
+  const queryStart = urlPath.indexOf('?');
+  const pathname = queryStart < 0 ? urlPath : urlPath.slice(0, queryStart);
+  const pagePath = pathname.replace(/\/+$/, '');
   let rel;
   try {
-    rel = decodeURIComponent(urlPath.split('?')[0] ?? '/');
+    rel = decodeURIComponent(pathname);
   } catch {
     return null;
   }
-  // `/tasks/` is `/tasks`, as Cloudflare serves it.
   const base = path.join(root, path.normalize(rel)).replace(/[\\/]+$/, '') || root;
-  if (base !== root && !base.startsWith(root + path.sep)) return null;
+  if (base === root) return isFile(index) ? { file: index } : null;
+  if (!base.startsWith(root + path.sep)) return null;
+
+  if (pagePath !== pathname && pagePath !== '') {
+    // Cloudflare redirects file-format pages so relative links resolve from
+    // the canonical URL. Slash-suffixed asset paths have no matching file.
+    if (!/^\/[^/\\]/.test(pagePath) || isFile(base) || !isFile(`${base}.html`)) return null;
+    const query = queryStart < 0 ? '' : urlPath.slice(queryStart);
+    return { location: pagePath + query };
+  }
+
   for (const candidate of [base, `${base}.html`, path.join(base, 'index.html')]) {
-    if (isFile(candidate)) return candidate;
+    if (isFile(candidate)) return { file: candidate };
   }
   return null;
 }
 
-createServer((req, res) => {
-  const file = resolve(req.url ?? '/');
+const server = createServer((req, res) => {
+  const target = resolve(req.url ?? '/');
+  if (target?.location) {
+    res.writeHead(307, { location: target.location, 'cache-control': 'no-store' });
+    res.end();
+    return;
+  }
+  const file = target?.file ?? null;
   const notFound = path.join(root, '404.html');
   // A build without a 404 page still answers 404, plainly, rather than
   // throwing inside the handler and taking the server down.
@@ -72,6 +91,8 @@ createServer((req, res) => {
   res.writeHead(file === null ? 404 : 200, { 'content-type': type, 'cache-control': 'no-store' });
   if (req.method === 'HEAD') res.end();
   else res.end(body === null ? 'Not found\n' : readFileSync(body));
-}).listen(port, '127.0.0.1', () => {
-  console.log(`serve-site: ${root} at http://127.0.0.1:${port}/`);
+});
+
+server.listen(port, '127.0.0.1', () => {
+  console.log(`serve-site: ${root} at http://127.0.0.1:${server.address().port}/`);
 });
