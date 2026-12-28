@@ -16,13 +16,12 @@ export function git(cwd: string, args: string[]): void {
 
 /** Tracked paths changed since `sha`, plus untracked files. */
 export function changedPaths(cwd: string, sha: string): string[] {
-  const tracked = gitCapture(cwd, ['diff', '--name-only', `${sha}..HEAD`]);
-  const worktree = gitCapture(cwd, ['diff', '--name-only', sha]);
-  const untracked = gitCapture(cwd, ['ls-files', '--others', '--exclude-standard']);
-  const all = [tracked, worktree, untracked]
-    .flatMap((s) => s.split('\n'))
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  // A rename touches both endpoints: the deletion must not disappear from
+  // the allow-list check. NUL separation gives literal, unquoted path names.
+  const tracked = gitCapture(cwd, ['diff', '--no-renames', '--name-only', '-z', `${sha}..HEAD`]);
+  const worktree = gitCapture(cwd, ['diff', '--no-renames', '--name-only', '-z', sha]);
+  const untracked = gitCapture(cwd, ['ls-files', '--others', '--exclude-standard', '-z']);
+  const all = [tracked, worktree, untracked].flatMap((s) => s.split('\0')).filter((s) => s.length > 0);
   return [...new Set(all)].sort();
 }
 
